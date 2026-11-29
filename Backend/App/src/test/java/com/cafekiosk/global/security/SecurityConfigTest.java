@@ -45,7 +45,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 열리는 경우, 손님 경로가 잠기는 경우, 401 이 RsData 봉투를 잃는 경우다.
  *
  * CORS 가 다시 열리는 순간도 잡는다. 브라우저는 백엔드를 직접 부르지 않고 BFF 만 부르므로, 백엔드는
- * 어느 출처에도 교차 출처 허락 헤더를 내지 않는다.
+ * 어느 출처에도 교차 출처 허락 헤더를 내지 않는다. 잡는 경우는 둘이다. 보안 필터 체인에 CorsFilter 가
+ * 다시 들어오면 프리플라이트가 허락 헤더를 받는다. addCorsMappings 같은 MVC 쪽 CORS 가 되살아나면
+ * 프리플라이트는 인가의 401 에서 끝나 MVC 까지 가지 않으므로, Origin 을 실은 GET /api/menu 만 그것을 잡는다.
+ *
+ * CORS 테스트가 보지 못하는 곳도 둘이다. localhost:3000 이 아닌 다른 출처만 여는 설정은 요청의 Origin 이
+ * 달라 허락 헤더가 붙지 않으므로 못 본다. /api/menu 가 아닌 핸들러 하나에만 붙은 @CrossOrigin 도 그
+ * 핸들러를 부르지 않으므로 못 본다.
  *
  * ── 이 클래스가 보지 않는 것 ────────────────────────────────────────────────────
  *
@@ -178,14 +184,27 @@ public class SecurityConfigTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("다른 출처가 손님 API 에 프리플라이트를 보내도 교차 출처 허락 헤더를 받지 못한다")
+    void should_손님_API의_프리플라이트도_교차_출처_허락을_받지_못한다() throws Exception {
+        // 보안 필터 체인에 CorsFilter 가 다시 들어오는 경우를 손님 경로에서도 본다. 주문은 브라우저가 부르는
+        // 대표적인 쓰기라, CORS 가 열리면 브라우저가 BFF 를 건너뛰고 주문을 직접 넣는 길이 다시 생긴다.
+        // 상태 코드는 보지 않는다. 허락 헤더가 없다는 것만 이 테스트의 몫이다
+        mvc.perform(options("/api/order")
+                        .header(ORIGIN, "http://localhost:3000")
+                        .header(ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                .andDo(print())
+                .andExpect(header().doesNotExist(ACCESS_CONTROL_ALLOW_ORIGIN));
+    }
+
+    @Test
     @DisplayName("다른 출처가 손님 API 를 실제로 불러도 교차 출처 허락 헤더가 나가지 않는다")
     void should_손님_API의_교차_출처_요청에도_허락_헤더가_없다() throws Exception {
         // 프리플라이트만 보면 WebConfig 의 CORS 매핑만 되살린 경우를 놓친다. 그때 프리플라이트는 보안 필터의
         // 401 에서 멈춰 허락 헤더 없이 통과하지만, 토큰이 필요 없는 GET 은 MVC 까지 가서 매핑이 붙인 허락
-        // 헤더를 받는다. 브라우저가 백엔드를 직접 부르는 길이 다시 열리는 쪽이 이것이다
+        // 헤더를 받는다. 브라우저가 백엔드를 직접 부르는 길이 다시 열리는 쪽이 이것이다.
+        // 상태 코드는 보지 않는다. 이 경로가 토큰 없이 200 인지는 공개 경로 테스트가 본다
         mvc.perform(get("/api/menu").header(ORIGIN, "http://localhost:3000"))
                 .andDo(print())
-                .andExpect(status().isOk())
                 .andExpect(header().doesNotExist(ACCESS_CONTROL_ALLOW_ORIGIN));
     }
 
