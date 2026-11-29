@@ -11,10 +11,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
@@ -46,6 +49,9 @@ public class AuthControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
 
     @BeforeEach
     void setup() {
@@ -84,6 +90,23 @@ public class AuthControllerTest extends AbstractIntegrationTest {
                 .andDo(print())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultCode").value("200-1"));
+    }
+
+    @Test
+    @DisplayName("로그인 응답의 expiresIn 은 토큰의 실제 수명과 같다")
+    void should_로그인_응답의_expiresIn은_토큰의_실제_수명과_같다() throws Exception {
+        String body = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(로그인본문(이메일, 비밀번호)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        // BFF 는 expiresIn 을 쿠키 Max-Age 로 쓴다. 43200 인지만 보면 토큰의 exp 를 셈하는 방식이 바뀌어도
+        // 통과하므로, BFF 가 기대는 성질인 쿠키 수명과 토큰 수명이 같다는 것을 토큰을 열어 직접 본다
+        Jwt token = jwtDecoder.decode(JsonPath.read(body, "$.data.accessToken"));
+        long 토큰_수명 = Duration.between(token.getIssuedAt(), token.getExpiresAt()).toSeconds();
+
+        assertThat(JsonPath.<Number>read(body, "$.data.expiresIn").longValue()).isEqualTo(토큰_수명);
     }
 
     @Test

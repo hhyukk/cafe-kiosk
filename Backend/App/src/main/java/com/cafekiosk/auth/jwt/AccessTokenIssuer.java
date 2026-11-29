@@ -28,6 +28,9 @@ import java.time.Instant;
  * role 은 OwnerRole 이름 그대로다. 접두를 떼거나 붙이지 않는다. 이유는 OwnerRole 주석에 있다.
  *
  * 수명은 cafekiosk.auth.jwt.expiry 다. 그 값을 왜 그렇게 잡았는지는 application.yml 에 있다.
+ * 토큰의 exp 와 로그인 응답의 expiresIn 은 둘 다 이 클래스의 expiry 필드 하나에서 나온다. BFF 가
+ * expiresIn 을 쿠키 Max-Age 로 쓰므로, 수명을 읽는 자리가 둘이 되면 언젠가 쿠키와 토큰의 수명이 갈린다.
+ * 그래서 AuthService 는 같은 설정을 따로 읽지 않고 expiresInSeconds 를 부른다.
  *
  * ── 이 클래스가 하지 않는 것 ────────────────────────────────────────────────────
  *
@@ -65,5 +68,13 @@ public class AccessTokenIssuer {
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
 
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+    }
+
+    /**
+     * 토큰 수명을 초로 돌려준다. 로그인 응답의 expiresIn 이 이 값이다.
+     * issue 가 exp 를 셈하는 것과 같은 필드라 쿠키와 토큰이 같은 수명을 갖는다.
+     */
+    public long expiresInSeconds() {
+        return expiry.toSeconds();
     }
 }

@@ -64,6 +64,11 @@ public class AuthService {
         }
 
         String accessToken = accessTokenIssuer.issue(owner.getEmail(), owner.getRole());
-        return new AuthDto.LoginResponse(accessToken, owner.getEmail(), owner.getRole());
+        return new AuthDto.LoginResponse(
+                accessToken,
+                accessTokenIssuer.expiresInSeconds(),
+                owner.getEmail(),
+                owner.getRole()
+        );
     }
 }
