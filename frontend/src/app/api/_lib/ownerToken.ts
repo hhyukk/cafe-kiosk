@@ -1,4 +1,4 @@
-import type { NextResponse } from "next/server";
+import type { NextRequest, NextResponse } from "next/server";
 
 // 점주 토큰을 담는 쿠키의 이름과 속성은 이 파일 하나가 정한다. 로그인이 심고, 점주 라우트가 읽고,
 // 로그아웃이 지우는데 셋이 같은 이름과 같은 Path 를 써야 쿠키 하나를 가리킨다.
@@ -32,4 +32,15 @@ export function setOwnerToken(
     secure: process.env.NODE_ENV === "production",
     maxAge: maxAgeSeconds,
   });
+}
+
+// 점주 라우트가 백엔드에 실을 Authorization 헤더를 쿠키의 토큰으로 만든다. 쿠키가 없으면 빈 객체라
+// 헤더 없이 나가고 백엔드가 401 을 낸다. 토큰이 있는지와 유효한지는 백엔드 SecurityConfig 만 판단하고,
+// BFF 는 401 을 따로 만들지 않는다.
+//
+// 손님 라우트는 이것을 부르지 않는다. 손님 라우트가 토큰을 들고 있으면 경로가 정규화돼 다른 백엔드
+// 경로로 샐 때 그 토큰으로 점주 API 에 닿는다. 대기번호 조회 라우트의 숫자 검사 주석이 걱정한 길이다.
+export function ownerAuthHeader(request: NextRequest): Record<string, string> {
+  const token = request.cookies.get(OWNER_TOKEN_COOKIE)?.value;
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }

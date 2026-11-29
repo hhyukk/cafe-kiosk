@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
+import { ownerAuthHeader } from "@/app/api/_lib/ownerToken";
 
 // Next.js 16부터 라우트 핸들러의 params 는 Promise 다.
 //
@@ -46,6 +47,7 @@ export async function PATCH(
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
+          ...ownerAuthHeader(request),
         },
         body: JSON.stringify({ quantity: body.quantity }),
       }

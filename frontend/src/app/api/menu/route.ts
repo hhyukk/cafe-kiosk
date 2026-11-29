@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
+import { ownerAuthHeader } from "@/app/api/_lib/ownerToken";
 
 export async function GET() {
   try {
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest) {
     // 실제 백엔드 서버로 데이터 전송
     const backendResponse = await fetch(backendUrl("/api/menu"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...ownerAuthHeader(request) },
       body: JSON.stringify({
         category: body.category,
         menuName: body.menu_name,

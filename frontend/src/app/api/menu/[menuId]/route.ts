@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
+import { ownerAuthHeader } from "@/app/api/_lib/ownerToken";
 
 // Next.js 16부터 라우트 핸들러의 params 는 Promise 다.
 export async function DELETE(
@@ -25,6 +26,7 @@ export async function DELETE(
       backendUrl(`/api/menu/delete/${menuId}`),
       {
         method: "DELETE",
+        headers: ownerAuthHeader(request),
       }
     );
 
@@ -99,6 +101,7 @@ export async function PUT(
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
+          ...ownerAuthHeader(request),
         },
         body: JSON.stringify({
           menu_id: Number(menuId),
