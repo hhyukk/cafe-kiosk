@@ -25,9 +25,13 @@ import java.time.temporal.ChronoUnit;
 import java.util.stream.Stream;
 
 import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.http.HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN;
+import static org.springframework.http.HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.http.HttpHeaders.ORIGIN;
 import static org.springframework.http.HttpHeaders.WWW_AUTHENTICATE;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -39,6 +43,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * SecurityConfig 의 공개 목록이 docs/API.md 3절 표와 어긋나는 순간을 잡는다. 점주 API 가 토큰 없이
  * 열리는 경우, 손님 경로가 잠기는 경우, 401 이 RsData 봉투를 잃는 경우다.
+ *
+ * CORS 가 다시 열리는 순간도 잡는다. 브라우저는 백엔드를 직접 부르지 않고 BFF 만 부르므로, 백엔드는
+ * 어느 출처에도 교차 출처 허락 헤더를 내지 않는다.
  *
  * ── 이 클래스가 보지 않는 것 ────────────────────────────────────────────────────
  *
@@ -155,6 +162,31 @@ public class SecurityConfigTest extends AbstractIntegrationTest {
                 .andDo(print())
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.resultCode").value("401-1"));
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("점주_API")
+    @DisplayName("다른 출처가 점주 API 에 프리플라이트를 보내도 교차 출처 허락 헤더를 받지 못한다")
+    void should_점주_API의_프리플라이트는_교차_출처_허락을_받지_못한다(HttpMethod method, String path) throws Exception {
+        // 상태 코드는 보지 않는다. 막는 자리가 CORS 필터면 403 이고 인가 필터면 401 이다. 어느 쪽이든
+        // 허락 헤더가 없다는 것이 이 테스트가 지키는 성질이다
+        mvc.perform(options(path)
+                        .header(ORIGIN, "http://localhost:3000")
+                        .header(ACCESS_CONTROL_REQUEST_METHOD, method.name()))
+                .andDo(print())
+                .andExpect(header().doesNotExist(ACCESS_CONTROL_ALLOW_ORIGIN));
+    }
+
+    @Test
+    @DisplayName("다른 출처가 손님 API 를 실제로 불러도 교차 출처 허락 헤더가 나가지 않는다")
+    void should_손님_API의_교차_출처_요청에도_허락_헤더가_없다() throws Exception {
+        // 프리플라이트만 보면 WebConfig 의 CORS 매핑만 되살린 경우를 놓친다. 그때 프리플라이트는 보안 필터의
+        // 401 에서 멈춰 허락 헤더 없이 통과하지만, 토큰이 필요 없는 GET 은 MVC 까지 가서 매핑이 붙인 허락
+        // 헤더를 받는다. 브라우저가 백엔드를 직접 부르는 길이 다시 열리는 쪽이 이것이다
+        mvc.perform(get("/api/menu").header(ORIGIN, "http://localhost:3000"))
+                .andDo(print())
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist(ACCESS_CONTROL_ALLOW_ORIGIN));
     }
 
     // 운영 토큰과 클레임 모양이 같고 서명 키와 만료 시각만 고를 수 있는 토큰
