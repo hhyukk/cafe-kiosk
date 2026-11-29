@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { backendUrl } from "@/app/api/_lib/backend";
+import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
 
 export async function GET() {
   try {
@@ -8,24 +8,10 @@ export async function GET() {
     });
 
     if (!backendResponse.ok) {
-      let errorMessage = "백엔드 메뉴 조회에 실패했습니다.";
-      // 백엔드 실패 본문이 RsData 봉투일 때만 그 message 를 넘긴다. resultCode 와 message 가 둘 다
-      // 문자열이고 message 가 비어 있지 않아야 봉투로 본다. 봉투가 아닌 본문은 /error 로 나간 Boot
-      // 기본 오류 본문인데, 로컬 bootRun 은 devtools 가 켜져 그 본문의 message 에 예외 원문이 실린다.
-      // GlobalExceptionHandler 가 일부러 감춘 원문을 BFF 가 화면으로 내보내지 않게 기본 문구로 둔다.
-      // 본문은 한 번만 읽힌다. json 이 실패한 뒤 text 를 다시 불러도 성공하지 않는다.
-      const errorBody: unknown = await backendResponse.json().catch(() => null);
-      if (
-        typeof errorBody === "object" &&
-        errorBody !== null &&
-        "resultCode" in errorBody &&
-        typeof errorBody.resultCode === "string" &&
-        "message" in errorBody &&
-        typeof errorBody.message === "string" &&
-        errorBody.message !== ""
-      ) {
-        errorMessage = errorBody.message;
-      }
+      const errorMessage = await backendErrorMessage(
+        backendResponse,
+        "백엔드 메뉴 조회에 실패했습니다."
+      );
       return NextResponse.json(
         { message: errorMessage },
         { status: backendResponse.status }
@@ -84,20 +70,10 @@ export async function POST(request: NextRequest) {
     });
 
     if (!backendResponse.ok) {
-      let errorMessage = "백엔드 메뉴 생성에 실패했습니다.";
-      // 실패 본문을 읽는 판정과 그 이유는 위 GET 의 실패 갈래 주석에 있다
-      const errorBody: unknown = await backendResponse.json().catch(() => null);
-      if (
-        typeof errorBody === "object" &&
-        errorBody !== null &&
-        "resultCode" in errorBody &&
-        typeof errorBody.resultCode === "string" &&
-        "message" in errorBody &&
-        typeof errorBody.message === "string" &&
-        errorBody.message !== ""
-      ) {
-        errorMessage = errorBody.message;
-      }
+      const errorMessage = await backendErrorMessage(
+        backendResponse,
+        "백엔드 메뉴 생성에 실패했습니다."
+      );
       return NextResponse.json(
         { message: errorMessage },
         { status: backendResponse.status }

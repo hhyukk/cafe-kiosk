@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { backendUrl } from "@/app/api/_lib/backend";
+import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
 
 // Next.js 16부터 라우트 핸들러의 params 는 Promise 다.
 export async function DELETE(
@@ -29,20 +29,10 @@ export async function DELETE(
     );
 
     if (!backendResponse.ok) {
-      let message = "백엔드 메뉴 삭제에 실패했습니다.";
-      // 실패 본문을 읽는 판정과 그 이유는 api/menu/route.ts 의 GET 실패 갈래 주석에 있다
-      const errorBody: unknown = await backendResponse.json().catch(() => null);
-      if (
-        typeof errorBody === "object" &&
-        errorBody !== null &&
-        "resultCode" in errorBody &&
-        typeof errorBody.resultCode === "string" &&
-        "message" in errorBody &&
-        typeof errorBody.message === "string" &&
-        errorBody.message !== ""
-      ) {
-        message = errorBody.message;
-      }
+      const message = await backendErrorMessage(
+        backendResponse,
+        "백엔드 메뉴 삭제에 실패했습니다."
+      );
       return NextResponse.json(
         { message },
         { status: backendResponse.status }
@@ -121,20 +111,10 @@ export async function PUT(
     );
 
     if (!backendResponse.ok) {
-      let message = "백엔드 메뉴 수정에 실패했습니다.";
-      // 실패 본문을 읽는 판정과 그 이유는 api/menu/route.ts 의 GET 실패 갈래 주석에 있다
-      const errorBody: unknown = await backendResponse.json().catch(() => null);
-      if (
-        typeof errorBody === "object" &&
-        errorBody !== null &&
-        "resultCode" in errorBody &&
-        typeof errorBody.resultCode === "string" &&
-        "message" in errorBody &&
-        typeof errorBody.message === "string" &&
-        errorBody.message !== ""
-      ) {
-        message = errorBody.message;
-      }
+      const message = await backendErrorMessage(
+        backendResponse,
+        "백엔드 메뉴 수정에 실패했습니다."
+      );
       return NextResponse.json(
         { message },
         { status: backendResponse.status }
