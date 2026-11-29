@@ -29,13 +29,18 @@ export async function DELETE(
 
     if (!backendResponse.ok) {
       let message = "백엔드 메뉴 삭제에 실패했습니다.";
-      try {
-        const errorText = await backendResponse.text();
-        if (errorText) {
-          message = errorText;
-        }
-      } catch {
-        // ignore
+      // 실패 본문을 읽는 판정과 그 이유는 api/menu/route.ts 의 GET 실패 갈래 주석에 있다
+      const errorBody: unknown = await backendResponse.json().catch(() => null);
+      if (
+        typeof errorBody === "object" &&
+        errorBody !== null &&
+        "resultCode" in errorBody &&
+        typeof errorBody.resultCode === "string" &&
+        "message" in errorBody &&
+        typeof errorBody.message === "string" &&
+        errorBody.message !== ""
+      ) {
+        message = errorBody.message;
       }
       return NextResponse.json(
         { message },
@@ -116,13 +121,18 @@ export async function PUT(
 
     if (!backendResponse.ok) {
       let message = "백엔드 메뉴 수정에 실패했습니다.";
-      try {
-        const errorText = await backendResponse.text();
-        if (errorText) {
-          message = errorText;
-        }
-      } catch {
-        // ignore
+      // 실패 본문을 읽는 판정과 그 이유는 api/menu/route.ts 의 GET 실패 갈래 주석에 있다
+      const errorBody: unknown = await backendResponse.json().catch(() => null);
+      if (
+        typeof errorBody === "object" &&
+        errorBody !== null &&
+        "resultCode" in errorBody &&
+        typeof errorBody.resultCode === "string" &&
+        "message" in errorBody &&
+        typeof errorBody.message === "string" &&
+        errorBody.message !== ""
+      ) {
+        message = errorBody.message;
       }
       return NextResponse.json(
         { message },
