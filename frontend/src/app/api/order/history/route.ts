@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { backendUrl } from "@/app/api/_lib/backend";
 
 // 손님이 받은 대기번호로 주문 하나를 조회한다. 브라우저는 번호를 POST 본문으로 보내고 백엔드에는
 // GET /api/order/{orderNumber} 로 중계한다. 라우트 이름이 history 인 것은 이메일로 주문 내역을
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
     }
 
     const backendResponse = await fetch(
-      `http://localhost:8080/api/order/${orderNumber}`,
+      backendUrl(`/api/order/${orderNumber}`),
       {
         method: "GET",
         // 주문 상태는 계속 바뀐다. 캐시된 응답이 돌아오면 손님이 지난 상태를 보게 된다

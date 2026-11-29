@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { backendUrl } from "@/app/api/_lib/backend";
 
 export async function GET() {
   try {
-    const backendResponse = await fetch("http://localhost:8080/api/menu", {
+    const backendResponse = await fetch(backendUrl("/api/menu"), {
       cache: "no-store",
     });
 
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 실제 백엔드 서버로 데이터 전송
-    const backendResponse = await fetch("http://localhost:8080/api/menu", {
+    const backendResponse = await fetch(backendUrl("/api/menu"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

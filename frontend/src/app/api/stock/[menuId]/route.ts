@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { backendUrl } from "@/app/api/_lib/backend";
 
 // Next.js 16부터 라우트 핸들러의 params 는 Promise 다.
 //
@@ -40,7 +41,7 @@ export async function PATCH(
     }
 
     const backendResponse = await fetch(
-      `http://localhost:8080/api/stock/${menuId}`,
+      backendUrl(`/api/stock/${menuId}`),
       {
         method: "PATCH",
         headers: {

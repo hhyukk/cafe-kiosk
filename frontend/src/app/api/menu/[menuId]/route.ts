@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { backendUrl } from "@/app/api/_lib/backend";
 
 // Next.js 16부터 라우트 핸들러의 params 는 Promise 다.
 export async function DELETE(
@@ -21,7 +22,7 @@ export async function DELETE(
     }
 
     const backendResponse = await fetch(
-      `http://localhost:8080/api/menu/delete/${menuId}`,
+      backendUrl(`/api/menu/delete/${menuId}`),
       {
         method: "DELETE",
       }
@@ -103,7 +104,7 @@ export async function PUT(
     }
 
     const backendResponse = await fetch(
-      `http://localhost:8080/api/menu/modify/${menuId}`,
+      backendUrl(`/api/menu/modify/${menuId}`),
       {
         method: "PUT",
         headers: {
