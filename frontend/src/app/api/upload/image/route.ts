@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
 import { ownerAuthHeader } from "@/app/api/_lib/ownerToken";
 
+// 화면이 이미지를 고를 때 보는 기준과 같다. 5MB 이하를 허용하므로 정확히 5MB 는 통과한다
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 // 메뉴 이미지 업로드. 브라우저가 8080 을 직접 부르지 않게 BFF 가 중계하고, 점주 라우트라 쿠키의 토큰을 싣는다.
 export async function POST(request: NextRequest) {
   try {
@@ -13,6 +16,16 @@ export async function POST(request: NextRequest) {
     if (!file || typeof file === "string") {
       return NextResponse.json(
         { message: "파일이 비어있습니다" },
+        { status: 400 }
+      );
+    }
+
+    // 백엔드는 5MB 를 넘는 업로드를 컨트롤러 앞의 multipart 한도에서 거절하는데, 남은 본문이 길면 연결이
+    // 끊겨 응답이 브라우저까지 오지 않을 수 있다. 여기서 먼저 재서 큰 본문을 백엔드로 보내지 않는다.
+    // 화면은 고를 때 이미 막으므로 이 검사는 화면을 거치지 않은 요청의 몫이다
+    if (file.size > MAX_IMAGE_BYTES) {
+      return NextResponse.json(
+        { message: "파일 크기는 5MB를 초과할 수 없습니다" },
         { status: 400 }
       );
     }
