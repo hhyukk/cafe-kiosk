@@ -34,6 +34,14 @@ export function setOwnerToken(
   });
 }
 
+// 로그아웃이 쿠키를 지운다. Next 의 cookies.delete 는 값을 비우고 Expires 를 1970 년으로 둔 Set-Cookie 를
+// 내보낸다. Path 를 따로 주지 않으면 / 가 채워져 setOwnerToken 이 심은 쿠키와 같은 쿠키를 가리킨다.
+// 문서의 설명만 보면 응답에 그 쿠키가 없을 때 아무 일도 하지 않는 것처럼 읽히지만, 설치된 16.0.10 의
+// 구현은 언제나 위의 Set-Cookie 를 낸다.
+export function clearOwnerToken(response: NextResponse): void {
+  response.cookies.delete(OWNER_TOKEN_COOKIE);
+}
+
 // 점주 라우트가 백엔드에 실을 Authorization 헤더를 쿠키의 토큰으로 만든다. 쿠키가 없으면 빈 객체라
 // 헤더 없이 나가고 백엔드가 401 을 낸다. 토큰이 있는지와 유효한지는 백엔드 SecurityConfig 만 판단하고,
 // BFF 는 401 을 따로 만들지 않는다.
