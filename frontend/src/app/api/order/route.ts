@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { backendUrl } from "@/app/api/_lib/backend";
+import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
 
 // 브라우저가 보낸 주문 아이템이다. 아래 검증을 지나기 전에는 모양을 믿을 수 없어 필드를 선택으로 둔다
 type OrderItemInput = {
@@ -56,19 +56,10 @@ export async function POST(request: NextRequest) {
     });
 
     if (!backendResponse.ok) {
-      let errorMessage = "주문 처리에 실패했습니다.";
-      try {
-        const errorBody = await backendResponse.json();
-        errorMessage =
-          errorBody.message || errorBody.msg || errorBody.error || errorMessage;
-      } catch {
-        try {
-          const text = await backendResponse.text();
-          if (text) errorMessage = text;
-        } catch {
-          // ignore
-        }
-      }
+      const errorMessage = await backendErrorMessage(
+        backendResponse,
+        "주문 처리에 실패했습니다."
+      );
       return NextResponse.json(
         { message: errorMessage },
         { status: backendResponse.status }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { backendUrl } from "@/app/api/_lib/backend";
+import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
 
 // 손님이 받은 대기번호로 주문 하나를 조회한다. 브라우저는 번호를 POST 본문으로 보내고 백엔드에는
 // GET /api/order/{orderNumber} 로 중계한다. 라우트 이름이 history 인 것은 이메일로 주문 내역을
@@ -37,14 +37,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (!backendResponse.ok) {
-      let message = "주문 조회에 실패했습니다.";
-      try {
-        const errorBody = await backendResponse.json();
-        message =
-          errorBody.message || errorBody.msg || errorBody.error || message;
-      } catch {
-        // ignore
-      }
+      const message = await backendErrorMessage(
+        backendResponse,
+        "주문 조회에 실패했습니다."
+      );
       return NextResponse.json(
         { message },
         { status: backendResponse.status }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { backendUrl } from "@/app/api/_lib/backend";
+import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
 
 // Next.js 16부터 라우트 핸들러의 params 는 Promise 다.
 //
@@ -52,13 +52,10 @@ export async function PATCH(
     );
 
     if (!backendResponse.ok) {
-      let message = "재고 조정에 실패했습니다.";
-      try {
-        const errorBody = await backendResponse.json();
-        message = errorBody.message || errorBody.msg || errorBody.error || message;
-      } catch {
-        // ignore
-      }
+      const message = await backendErrorMessage(
+        backendResponse,
+        "재고 조정에 실패했습니다."
+      );
       return NextResponse.json(
         { message },
         { status: backendResponse.status }
