@@ -28,7 +28,7 @@
 | `.github/` | CI와 PR, 이슈 템플릿 |
 | `.claude/blog/` | 트러블슈팅 기록. gitignore 대상이다 |
 
-**Gradle 루트는 레포 루트가 아니다.** `gradlew`는 `Backend/App/`에 있다. 레포 루트에서 `./gradlew`를 실행하면 실패한다. CI도 `working-directory: Backend/App`으로 고정돼 있다.
+**Gradle 루트는 레포 루트가 아니다.** `gradlew`는 `Backend/App/`에 있다. 레포 루트에서 `./gradlew`를 실행하면 실패한다. CI의 백엔드 job도 `working-directory: Backend/App`으로 고정돼 있다.
 
 ## 로컬 실행
 
@@ -134,6 +134,8 @@ com.cafekiosk
 
 Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { params: Promise<{ menuId: string }> }`로 받고 `await` 한다. `api/menu/[menuId]/route.ts` 참고.
 
+페이지의 props는 `PageProps<'/order/[orderNumber]'>`처럼 Next가 만들어 주는 전역 도우미로 받는다. 지금 쓰는 16.0.10의 빌드 검사는 라우트 핸들러의 `params`가 `Promise`인지는 보지만 페이지 props는 `any`로 본다. 그래서 `params`를 손으로 동기 객체라고 적어도 `next build`가 통과하고, 실행하면 값이 `undefined`다.
+
 ## 함정
 
 아래는 아직 남아 있는 것들이다. 지나가다 겸사겸사 고치는 것은 좋지만, **새 코드에서 이 패턴을 따라하지 않는다.**
@@ -185,6 +187,6 @@ test: OrderControllerTest AbstractIntegrationTest 상속으로 전환
 
 ## CI와 작업 방식
 
-`.github/workflows/ci.yml`은 main과 develop 대상 PR과 push에서 `./gradlew test --no-daemon`만 돌린다. **프론트엔드는 CI에서 검증되지 않는다.** lint조차 돌지 않으므로 FE 변경은 로컬에서 직접 확인한다.
+`.github/workflows/ci.yml`은 main과 develop 대상 PR과 push에서 job 둘을 나란히 돌린다. `backend-test`는 `./gradlew test --no-daemon`을, `frontend-check`는 `npm ci`와 `npm run lint`와 `npm run build`를 돌린다. lint 경고는 실패로 치지 않는다. build는 어디로도 풀리지 않는 더미 `BACKEND_URL`로 돌아 타입 검사까지 한다. **CI는 화면을 보지 않는다.** 프론트 변경은 여전히 `npm run dev`로 띄워 확인하고 스크린샷을 붙인다.
 
 이 레포에서 Claude는 코드만 쓴다. 빌드, 테스트, 실행은 사용자가 직접 한다. 작업 중 트러블슈팅이 생기면 `.claude/blog/`에 MD 파일로 남긴다.
