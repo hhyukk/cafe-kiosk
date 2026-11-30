@@ -15,7 +15,7 @@
 | BFF 프록시 | `http://localhost:3000/api` | 브라우저 |
 | 백엔드 REST | `http://localhost:8080/api` | BFF |
 
-현재 구현 메모. BFF 라우트가 백엔드 주소 `http://localhost:8080`을 코드에 하드코딩한다. 배포 단계에서 환경 변수로 걷어낸다. NFR-OPS-02.
+BFF는 백엔드 주소를 서버 전용 환경 변수 `BACKEND_URL`에서 읽는다. 위 표의 8080은 로컬 값이고 `frontend/.env.example`에 적혀 있다. NFR-OPS-02.
 
 ## 2. 공통 규약
 
@@ -33,7 +33,7 @@
 
 resultCode는 상태 코드에 일련번호를 붙인 문자열이다. 200-1, 400-1, 404-1, 409-1처럼 쓴다. data는 성공 응답의 본문이며 오류 응답에서는 비운다.
 
-현재 구현 메모. 컨트롤러 메서드와 `GlobalExceptionHandler`가 내는 응답은 전부 RsData다. `RsDataEnvelopeTest`가 반환형을 제네릭까지 풀어 이것을 고정한다. 이 핸들러들이 다루지 않는 예외는 봉투 밖이다. /error로 넘어가 Boot 기본 오류 본문 `{timestamp, status, error, path}`로 나간다. 재고 행이 없는 메뉴의 500, 업로드 저장 실패의 500, 5MB를 넘는 업로드의 413이 여기에 해당한다. 기본 설정에서 이 본문에는 예외 메시지가 실리지 않는다.
+현재 구현 메모. 컨트롤러 메서드와 `GlobalExceptionHandler`가 내는 응답은 전부 RsData다. `RsDataEnvelopeTest`가 반환형을 제네릭까지 풀어 이것을 고정한다. 이 핸들러들이 다루지 않는 예외는 봉투 밖이다. /error로 넘어가 Boot 기본 오류 본문 `{timestamp, status, error, path}`로 나간다. 재고 행이 없는 메뉴의 500과 업로드 저장 실패의 500이 여기에 해당한다. 기본 설정에서 이 본문에는 예외 메시지가 실리지 않는다. 다만 devtools가 켜진 로컬 bootRun에서는 devtools의 기본값 때문에 message와 trace가 실린다. 실행 jar에는 devtools가 들어가지 않는다. BFF는 봉투가 아닌 본문의 message를 화면으로 넘기지 않는다.
 
 ### 2-2. 오류 코드
 
@@ -41,7 +41,7 @@ resultCode는 상태 코드에 일련번호를 붙인 문자열이다. 200-1, 40
 
 | HTTP | resultCode | 발생 상황 | 예외 |
 | --- | --- | --- | --- |
-| 400 | 400-1 | 본문 검증 실패, 잘못된 파라미터, 읽을 수 없는 본문 | MethodArgumentNotValidException, IllegalArgumentException, MethodArgumentTypeMismatchException, HttpMessageNotReadableException |
+| 400 | 400-1 | 본문 검증 실패, 잘못된 파라미터, 읽을 수 없는 본문, 업로드 크기 초과 | MethodArgumentNotValidException, IllegalArgumentException, MethodArgumentTypeMismatchException, HttpMessageNotReadableException, MaxUploadSizeExceededException |
 | 401 | 401-1 | 점주 API 를 토큰 없이 또는 위조되거나 만료된 토큰으로 호출, 로그인 실패 | AuthenticationException, InvalidCredentialsException |
 | 404 | 404-1 | 대상 데이터 없음 | NoSuchElementException |
 | 409 | 409-1 | 허용되지 않은 주문 상태 전이, 재고 부족, 낙관적 락 재시도 소진 | InvalidOrderStatusTransitionException, OutOfStockException, OptimisticLockingFailureException |
@@ -59,13 +59,15 @@ resultCode는 상태 코드에 일련번호를 붙인 문자열이다. 200-1, 40
 
 경로별 권한은 `global/security/SecurityConfig` 한곳이 정하고 잠긴 것이 기본이다. 3절 표에서 인증 없음인 경로와 `/uploads/**`, Swagger 만 열려 있고 나머지 경로는 전부 ROLE_OWNER 다. 손님 엔드포인트를 새로 만들면 공개 목록에 메서드까지 맞춰 더해야 한다. 잊으면 401 이다.
 
-현재 구현 메모. 백엔드 인증이 붙었다. 점주 API 를 토큰 없이 부르면 401 이다. 남은 것은 BFF 하나다. BFF 가 아직 토큰을 다루지 않아, 지금 화면의 메뉴 등록, 수정, 삭제, 이미지 업로드는 토큰 없이 백엔드를 불러 401 을 받는다.
+BFF 는 로그인 응답의 토큰을 `ownerToken` 쿠키로 심는다. httpOnly, SameSite=Lax, Path=/ 이고 Secure 는 production 에서만 켜며, 수명은 로그인 응답의 `expiresIn` 을 Max-Age 로 쓴다. 점주 라우트만 쿠키의 토큰을 Authorization 헤더에 Bearer 로 실어 백엔드로 보내고, 백엔드는 쿠키를 읽지 않는다. 백엔드가 꺼 둔 CSRF 방어는 SameSite=Lax 가 BFF 에서 맡는다. 판단은 `docs/ADR/ADR-0008` 에 있다.
+
+현재 구현 메모. 로그인 화면이 아직 없다. 화면을 나누기 전까지 점주는 개발자 도구 콘솔에서 BFF 의 `POST /api/auth/login` 을 불러 쿠키를 받는다.
 
 ### 2-4. CORS
 
-`global/config/WebConfig.java`가 CORS를 연다. 허용 출처는 `http://localhost:3000`, 자격 증명 허용, maxAge 3600이다.
+백엔드는 CORS를 열지 않는다. 브라우저는 백엔드를 직접 부르지 않고 BFF만 부른다. C-04. BFF에서 백엔드로 가는 요청은 서버 간 호출이라 CORS가 끼지 않는다. 그래서 어느 출처에도 교차 출처 허락 헤더를 내지 않는다. 다른 출처가 보낸 프리플라이트는 인가에서 401로 끝나고, 실제 요청에도 허락 헤더가 붙지 않는다. NFR-SEC-03.
 
-현재 구현 메모. 허용 메서드가 GET, POST, PUT, DELETE, OPTIONS다. PATCH가 빠져 있어 브라우저에서 주문 상태 변경 PATCH를 직접 부르면 CORS로 막힌다. 목표는 PATCH를 허용 메서드에 넣는 것이다.
+`global/security/SecurityConfig`가 `.cors(AbstractHttpConfigurer::disable)`로 끈다. 설정을 두지 않는 것으로 끝내지 않는 이유는 `UrlBasedCorsConfigurationSource` 빈이 생기면 Spring Security가 CORS를 스스로 켜기 때문이다. 다시 열려면 이 줄과 C-04를 함께 고친다. 판단은 `docs/ADR/ADR-0008`에 있다.
 
 ## 3. 엔드포인트 요약
 
@@ -106,11 +108,13 @@ resultCode는 상태 코드에 일련번호를 붙인 문자열이다. 200-1, 40
 
 응답 200. 토큰은 `data.accessToken` 에 실린다. 이 응답을 받는 것은 BFF 다. BFF 가 토큰을 꺼내 httpOnly 쿠키로 심고 나머지만 브라우저로 넘긴다. 브라우저는 토큰 본문을 보지 못한다. 응답 헤더가 아니라 본문에 싣는 것은 OAuth2 토큰 응답의 관례를 따른 것이고, 필드로 두면 타입과 Swagger 스키마가 함께 남는다.
 
+`data.expiresIn` 은 토큰 수명을 초로 적은 값이다. BFF 가 이 값을 쿠키의 Max-Age 로 써서 쿠키가 토큰과 같은 수명을 갖는다. 같은 관례에서 수명을 알리는 expires_in 자리이고, 이름은 accessToken 처럼 camelCase 로 맞췄다. 수명의 원천은 `cafekiosk.auth.jwt.expiry` 하나다. 판단은 `docs/ADR/ADR-0008` 에 있다.
+
 ```json
 {
   "resultCode": "200-1",
   "message": "로그인되었습니다.",
-  "data": { "accessToken": "eyJhbGciOiJIUzI1NiJ9...", "email": "owner@cafe.com", "role": "ROLE_OWNER" }
+  "data": { "accessToken": "eyJhbGciOiJIUzI1NiJ9...", "expiresIn": 43200, "email": "owner@cafe.com", "role": "ROLE_OWNER" }
 }
 ```
 
@@ -118,7 +122,7 @@ resultCode는 상태 코드에 일련번호를 붙인 문자열이다. 200-1, 40
 
 #### 로그아웃, 백엔드 엔드포인트 없음
 
-로그아웃은 BFF 가 쿠키를 지우는 것으로 성립한다. FR-AUTH-09. 백엔드에는 엔드포인트를 두지 않는다.
+로그아웃은 BFF 가 쿠키를 지우는 것으로 성립한다. FR-AUTH-09. BFF 의 `POST /api/auth/logout` 이 그 일을 하고, 쿠키가 없어도 200 이다. 백엔드에는 엔드포인트를 두지 않는다.
 
 토큰이 stateless 라 서버에는 지울 상태가 없다. 200 만 돌려주는 엔드포인트를 두면 토큰이 폐기된 것처럼 보이는데 실제로는 아무 일도 일어나지 않는다. 점주 전용으로 두면 만료된 토큰을 든 채 로그아웃을 누를 때 로그아웃이 401 로 실패하기까지 한다.
 
@@ -373,9 +377,6 @@ CANCELLED로 전이하면 그 주문이 깎았던 재고를 되돌린다. FR-ORD
 ```
 
 상태 코드. 200 성공, 409 허용되지 않은 전이와 낙관적 락 재시도 소진, 503 분산 락 대기 한계 초과, 400 없는 주문이나 잘못된 요청, 401 권한 없음. 취소 전이가 재고를 되돌리며 주문 생성과 같은 전략으로 행을 확보하므로, 재고에 닿는 두 경로가 같은 상태 코드를 갖는다.
-
-현재 구현 메모. CORS 허용 메서드에 PATCH가 없어 브라우저가 이 엔드포인트를 직접 부르면 막힌다. 목표는 PATCH를 허용에 넣는 것이다.
-
 ### 4-5. 재고 stock
 
 재고 조정은 구현돼 있다. 재고 조회 전용 엔드포인트는 없고, 남은 수량은 `GET /api/menu`가 메뉴 목록에 함께 실어 내려준다.
@@ -409,9 +410,6 @@ quantity는 증감이 아니라 절대 수량이다. 점주가 아는 것은 몇
 재고 행이 없는 메뉴에 이 엔드포인트를 부르면 만들어 주지 않고 500이다. 관리 API가 어긋난 데이터를 조용히 정상으로 바꾸면 어떤 경로가 그 상태를 만들었는지 영영 드러나지 않는다. `docs/ADR/ADR-0003`의 판단이 조정 경로에도 그대로 적용된다.
 
 점주 토큰이 필요하다. 토큰 없이 부르면 401 이다. 재고 행이 없을 때 일부러 내는 500 도 토큰을 통과한 뒤의 일이다.
-
-CORS 허용 메서드에 PATCH가 없는 것은 이 엔드포인트에 영향을 주지 않는다. 브라우저는 3000의 BFF 라우트를 부르고 그건 same-origin이라 프리플라이트가 없으며, BFF에서 8080으로 나가는 요청은 서버 간 호출이라 동일 출처 정책이 적용되지 않는다. CORS는 브라우저가 8080을 직접 부를 때만 문제가 된다.
-
 ### 4-6. 파일 업로드 upload
 
 #### POST /api/upload/image
@@ -438,14 +436,16 @@ CORS 허용 메서드에 PATCH가 없는 것은 이 엔드포인트에 영향을
 
 상태 코드. 200 성공, 400 빈 파일이나 이미지가 아닌 파일이나 5MB 초과, 401 토큰 없음, 500 저장 중 오류. 400은 RsData 봉투의 400-1이다. 저장 중 오류의 500은 다루지 않는 예외라 봉투 밖이다. /error로 나가 Boot 기본 오류 본문이 되고, 서버 경로가 담긴 예외 메시지는 실리지 않는다.
 
-현재 구현 메모. 5MB를 넘는 파일은 위 상태 코드 줄의 400이 아니다. 컨트롤러에 닿기 전에 multipart 한도에 걸려 413과 Boot 기본 오류 본문으로 나가고, 남은 본문이 `server.tomcat.max-swallow-size` 기본값 2MB를 넘으면 연결이 끊겨 그 응답조차 받지 못할 수 있다. 인증은 붙었지만 지금 화면은 BFF 를 건너뛰고 8080 을 토큰 없이 직접 부르므로 화면의 업로드는 401 을 받는다. 업로드가 BFF 를 거치게 바뀔 때 함께 풀린다.
+크기는 컨트롤러가 아니라 multipart 의 파일 한도가 판정한다. 정확히 5MB 는 통과하고 넘으면 컨트롤러에 닿기 전에 거절되어 400-1 이다. 요청 전체의 상한은 그보다 넓은 10MB 다. 요청이 그 상한을 넘으면 Tomcat 이 본문을 읽기 전에 거절하고, 남은 본문이 2MB 를 넘으면 연결을 끊어 응답이 닿지 못할 수 있다. 화면과 BFF 가 5MB 를 넘는 파일을 먼저 막는다. 실제 서버의 경계는 `FileUploadControllerTest` 가 MockMvc 가 아닌 JDK HttpClient 로 고정한다.
 
 ## 5. BFF 프록시 계층
 
-브라우저는 아래 Next.js 라우트를 부르고, BFF가 백엔드로 중계한다. 근거는 frontend/src/app/api 아래 라우트다. BFF는 요청을 1차 검증하고, 필드 이름을 백엔드에 맞게 바꾸고, 백엔드 오류를 {message} 하나로 정규화한다. NFR-UX-03.
+브라우저는 아래 Next.js 라우트를 부르고, BFF가 백엔드로 중계한다. 근거는 frontend/src/app/api 아래 라우트다. BFF는 요청을 1차 검증하고, 필드 이름을 백엔드에 맞게 바꾸고, 백엔드 오류를 {message} 하나로 정규화한다. NFR-UX-03. 오류는 RsData 봉투의 message만 넘기고 봉투가 아닌 본문은 라우트마다 정한 기본 문구로 둔다. 판정은 `_lib/backend.ts`의 `backendErrorMessage` 하나다. 점주 라우트는 메뉴 등록, 수정, 삭제, 재고 조정, 이미지 업로드이고 이 라우트만 쿠키의 토큰을 싣는다.
 
 | BFF 라우트 | 메서드 | 백엔드 대상 | 하는 일 |
 | --- | --- | --- | --- |
+| `/api/auth/login` | POST | POST `/api/auth/login` | 점주 로그인, 토큰을 쿠키로 심고 본문에서 뺀다 |
+| `/api/auth/logout` | POST | 없음 | 토큰 쿠키를 지운다 |
 | `/api/menu` | GET | GET `/api/menu` | 메뉴 목록 중계 |
 | `/api/menu` | POST | POST `/api/menu` | 메뉴 등록, 필드 매핑 |
 | `/api/menu/{menuId}` | PUT | PUT `/api/menu/modify/{menuId}` | 메뉴 수정, 필드 매핑 |
@@ -453,6 +453,7 @@ CORS 허용 메서드에 PATCH가 없는 것은 이 엔드포인트에 영향을
 | `/api/order` | POST | POST `/api/order` | 주문 생성 |
 | `/api/order/history` | POST | GET `/api/order/{orderNumber}` | 대기번호로 주문 조회, 본문의 번호를 경로로 옮긴다 |
 | `/api/stock/{menuId}` | PATCH | PATCH `/api/stock/{menuId}` | 재고 조정 |
+| `/api/upload/image` | POST | POST `/api/upload/image` | 이미지 업로드, file 하나만 다시 담아 넘긴다 |
 
 주문 조회 라우트의 이름이 history인 것은 이메일로 주문 내역을 통째 조회하던 때의 이름이다. 브라우저는 대기번호를 본문에 담아 POST로 보내고, BFF가 그 번호를 백엔드 경로로 옮겨 GET으로 중계한다. 라우트 모양은 손님 주문 화면을 만드는 단계에서 다시 정한다.
 
@@ -471,21 +472,14 @@ CORS 허용 메서드에 PATCH가 없는 것은 이 엔드포인트에 영향을
 
 ### 5-2. BFF 검증
 
-BFF는 백엔드에 닿기 전에 필수 필드와 값 범위를 먼저 본다. 메뉴 생성과 수정은 category, menu_name, price를 확인하고 가격 상한 10,000,000원을 검사한다. 주문 생성은 email과 items 존재, 총 수량 1개 이상 100개 이하를 검사한다. 주문 조회는 대기번호가 숫자로만 이뤄졌는지 확인한다. 재고 조정은 quantity가 0 이상의 정수인지 확인한다. 이 검사는 백엔드 검증을 대신하지 않는다. 백엔드가 최종 판단한다.
+BFF는 백엔드에 닿기 전에 필수 필드와 값 범위를 먼저 본다. 메뉴 생성과 수정은 category, menu_name, price를 확인하고 가격 상한 10,000,000원을 검사한다. 주문 생성은 email과 items 존재, 총 수량 1개 이상 100개 이하를 검사한다. 주문 조회는 대기번호가 숫자로만 이뤄졌는지 확인한다. 재고 조정은 quantity가 0 이상의 정수인지 확인한다. 로그인은 email과 password가 비지 않았는지 본다. 이미지 업로드는 file이 있는지와 5MB 이하인지 본다. 이 검사는 백엔드 검증을 대신하지 않는다. 백엔드가 최종 판단한다.
 
 재고 조정에서 0을 falsy로 걸러 내지 않는 것이 중요하다. 0은 품절 처리를 뜻하는 정상 값이라 `!body.quantity` 형태로 검사하면 품절 처리가 통째로 400이 되고, 그 사실이 오류 메시지에 드러나지도 않는다.
 
-주문 조회의 숫자 검사는 편의가 아니라 방어다. 대기번호가 백엔드 URL의 경로 한 칸이 되므로, `../orders` 같은 값을 그대로 이어 붙이면 fetch가 경로를 정규화해 다른 백엔드 경로를 부른다. 지금은 그 경로가 토큰 없이 401로 막히지만, BFF가 점주 토큰을 싣기 시작하면 손님 라우트가 점주 API를 대신 불러 주는 통로가 된다. `encodeURIComponent`는 점을 이스케이프하지 않으므로 이 검사를 대신하지 못한다.
+주문 조회의 숫자 검사는 편의가 아니라 방어다. 대기번호가 백엔드 URL의 경로 한 칸이 되므로, `../orders` 같은 값을 그대로 이어 붙이면 fetch가 경로를 정규화해 다른 백엔드 경로를 부른다. 손님 라우트는 쿠키의 토큰을 싣지 않으므로 그 경로는 401로 막힌다. 그래도 검사를 두는 것은 손님 라우트가 토큰을 싣게 되는 날 점주 API를 대신 불러 주는 통로가 되기 때문이다. `encodeURIComponent`는 점을 이스케이프하지 않으므로 이 검사를 대신하지 못한다.
 
-현재 구현 메모. 목표에서 BFF는 로그인 응답의 토큰을 httpOnly 쿠키로 심고, 점주 요청마다 쿠키에서 꺼낸 토큰을 Authorization 헤더에 Bearer 로 실어 백엔드로 보낸다. FR-AUTH-08. 백엔드는 쿠키를 읽지 않는다. 지금은 BFF가 토큰을 다루지 않는다. 백엔드가 점주 API 를 잠갔으므로 메뉴 등록, 수정, 삭제와 재고 조정 라우트는 백엔드의 401 을 그대로 브라우저로 돌려준다. 모든 라우트가 백엔드 상태 코드를 그대로 넘기기 때문이다. 또한 모든 라우트가 백엔드 주소를 하드코딩한다.
+점주 라우트는 쿠키의 토큰을 Authorization 헤더에 Bearer 로 실어 보낸다. FR-AUTH-08. 쿠키가 없으면 헤더 없이 보내 백엔드의 401 을 그대로 돌려준다. 모든 라우트가 백엔드 상태 코드를 그대로 넘기고 BFF 가 401 을 따로 만들지 않으므로, 인가 판단은 백엔드 한 곳에 남는다. 쿠키의 속성과 수명은 2-3 에 있다.
 
 ## 6. 현재 구현과 목표의 차이 요약
 
-이 문서는 완성 기준으로 적었다. 아래는 지금 코드가 목표에 아직 못 미치는 지점을 모은 것이다. 진행 단계의 정본은 `docs/REQUIREMENTS.md` 10절이다.
-
-| 주제 | 목표 | 현재 | 단계 |
-| --- | --- | --- | --- |
-| 인증 | JWT와 httpOnly 쿠키, ROLE_OWNER 보호 | 백엔드는 토큰 검증과 401 까지, BFF 쿠키는 아직 | Phase 3 |
-| 업로드 크기 초과 | 400과 RsData 봉투의 400-1 | 5MB를 넘는 파일은 컨트롤러에 닿기 전에 multipart 한도에 걸려 413과 Boot 기본 오류 본문으로 나간다. 남은 본문이 2MB를 넘으면 연결이 끊겨 그 응답조차 받지 못할 수 있다 | Phase 3 |
-| CORS PATCH | 허용 메서드에 PATCH | 누락 | Phase 3 |
-| 백엔드 주소 | 환경 변수 | BFF 하드코딩 | Phase 3 |
+이 문서는 완성 기준으로 적었다. 이 절의 표에 모아 두었던 차이 넷은 모두 해소됐다. BFF 가 토큰을 httpOnly 쿠키로 다루고, 5MB 를 넘는 업로드가 400-1 이 되고, 백엔드가 CORS 에 PATCH 를 더하는 대신 CORS 를 닫고, BFF 가 백엔드 주소를 환경 변수에서 읽는다. 남은 것은 각 절의 현재 구현 메모가 적은 세부다. 재고 부족 메시지에 메뉴 이름을 담는 일과 주문 조회 라우트의 모양은 화면을 나누는 단계에서 정한다. 진행 단계의 정본은 `docs/REQUIREMENTS.md` 10절이다.

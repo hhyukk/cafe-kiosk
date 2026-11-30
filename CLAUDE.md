@@ -32,13 +32,14 @@
 
 ## 로컬 실행
 
-순서를 지켜야 한다. `docker-compose.yml`이 `.env`의 `DB_USERNAME`과 `DB_PASSWORD`를 참조하므로 `.env`가 먼저 있어야 한다.
+순서를 지켜야 한다. `docker-compose.yml`이 `.env`의 `DB_USERNAME`과 `DB_PASSWORD`를 참조하므로 `.env`가 먼저 있어야 한다. 프론트는 `.env.local`의 `BACKEND_URL`이 없으면 `npm run dev`가 뜨지 않는다.
 
 ```bash
 cd Backend/App && cp .env.example .env   # DB_PASSWORD, JWT_SECRET, OWNER_PASSWORD 채우기
 docker compose up -d                     # PostgreSQL 16, Redis 7
 ./gradlew bootRun                        # 8080
-cd ../../frontend && npm run dev         # 3000
+cd ../../frontend && cp .env.example .env.local   # BACKEND_URL
+npm run dev                              # 3000
 ```
 
 API 문서는 http://localhost:8080/swagger-ui.html 이다. 점주 API는 `POST /api/auth/login`이 준 `data.accessToken`을 Swagger의 Authorize에 넣고 부른다. 계정은 dev 기동 때 `.env`의 `OWNER_EMAIL`과 `OWNER_PASSWORD`로 심긴다. Redis 컨테이너는 `--cafekiosk.stock.lock-strategy=distributed`로 띄울 때만 쓴다. 테스트는 이 컨테이너를 쓰지 않는다. `DistributedOrderStockConcurrencyTest`가 Testcontainers로 자기 Redis를 띄운다.
@@ -63,6 +64,7 @@ API 문서는 http://localhost:8080/swagger-ui.html 이다. 점주 API는 `POST 
 - **비밀번호 해시는 `Owner` 생성자가 만든다.** 평문과 `PasswordEncoder`를 받아 그 자리에서 해시하고, 해시를 받는 생성자는 두지 않는다. 가격 스냅샷과 같은 이유로 평문이 들어갈 경로 자체를 없앤다.
 - **메뉴 가격 범위는 `Menu`가 소유한다.** 생성자와 `modify`가 대입보다 먼저 `requireValidPrice`로 판정하고 `IllegalArgumentException`을 던진다. 범위를 DTO 어노테이션으로 다시 적지 않는다. 한때 등록은 컨트롤러가, 수정은 DTO의 `@Positive`가 따로 보다가 수정만 0원을 거절하고 상한을 넘겼다. 필드에 `@Min`과 `@Max`를 달지 않는다. 그 검사는 부르는 순간이 아니라 Hibernate가 엔티티를 쓸 때 돌고, 거기서 나는 예외는 `GlobalExceptionHandler`에 매핑이 없다.
 - **경로별 권한은 `global/security/SecurityConfig` 한곳이 정하고, 잠긴 것이 기본이다.** 손님에게 여는 경로만 공개 목록에 적고 나머지는 전부 ROLE_OWNER다. 손님 엔드포인트를 새로 만들면 공개 목록에 메서드까지 맞춰 더한다. 잊으면 401이 나며 곧바로 드러난다. 컨트롤러와 서비스는 호출자가 누구인지 따지지 않는다.
+- **CORS는 열지 않는다.** 브라우저는 BFF만 부르고 BFF에서 백엔드로 가는 요청은 서버 간 호출이다. `SecurityConfig`의 `.cors(AbstractHttpConfigurer::disable)`는 `UrlBasedCorsConfigurationSource` 빈이 생겨도 CORS가 저절로 켜지지 않게 막는 줄이라 지우지 않는다. 다시 열려면 이 줄과 `docs/REQUIREMENTS.md` C-04를 함께 고친다. `docs/ADR/ADR-0008` 참고.
 - **신원이 필요한 자리에서는 컨트롤러가 `Authentication`으로 받아 값으로 넘긴다.** 메뉴 등록자가 그렇다. 토큰의 sub가 이메일이라 `getName()`이 곧 등록자다. 기록하려고 읽는 것이지 권한을 따지는 것이 아니다. 서비스는 `SecurityContextHolder`를 읽지 않고, 요청 본문의 이메일로 등록자를 적거나 권한을 판단하지 않는다.
 
 ## 백엔드 규약
@@ -97,9 +99,10 @@ com.cafekiosk
 - **`@Transactional` 테스트라도 주문을 만들면 손님 행은 롤백되지 않는다.** `CustomerService`가 따로 커밋하기 때문이다. `@AfterEach`는 테스트 트랜잭션 안에서 돌아 지운 것까지 롤백되므로 `@AfterTransaction`에서 지운다. `OrderControllerTest` 참고.
 - **점주 API를 부르는 MockMvc 요청에만 `.with(점주_토큰(accessTokenIssuer))`로 실제 토큰을 싣는다.** `support/OwnerToken` 참고. 손님 API 요청에는 싣지 않아야 그 호출들이 손님 API가 열려 있다는 것을 덤으로 지킨다. `@WithMockUser`를 쓰지 않는다. 토큰 검증을 건너뛰고 메서드 전체를 인증된 상태로 만든다.
 - **MockMvc를 `MockMvcBuilders`로 손으로 만들지 않는다.** 보안 필터가 빠져 점주 API가 토큰 없이 200을 낸다. `@AutoConfigureMockMvc`가 만든 것을 주입받는다.
+- **MockMvc가 적용하지 않는 서버 동작은 실제 서버로 본다.** Tomcat의 multipart 한도가 그렇다. `RANDOM_PORT`로 뜬 서버에 JDK `HttpClient`로 본문을 길이와 함께 보내고, 점주 토큰은 `OwnerToken.점주_인증_헤더`로 싣는다. `FileUploadControllerTest` 참고.
 - JWT 서명 키는 `AbstractIntegrationTest`가 JVM마다 난수로 넣는다. `application-test.yml`에 키를 적지 않는다. 그 파일은 `src/main/resources`에 있어 jar에 실린다.
 
-회귀 방지선이 일곱 있다. `OrderControllerTest`의 가격 스냅샷 테스트는 조회 경로가 `orderItem.getOrderPrice` 대신 `getMenu().getMenuPrice`를 읽는 순간 잡아내고, 대기번호 조회 테스트는 손님에게 열린 응답에 이메일이나 orderId가 실리는 순간 잡아낸다. `FileUploadControllerTest`는 업로드 응답 URL에 호스트가 붙는 순간 잡아낸다. `MenuWriteTransactionTest`는 메뉴 생성과 수정과 삭제가 readOnly 트랜잭션에 갇혀 SQL이 조용히 사라지는 순간, 메뉴 등록이 재고 행을 함께 만들지 않게 되는 순간, 그리고 등록자가 토큰의 이메일로 기록되지 않거나 삭제에 등록자 비교가 되살아나는 순간 잡아낸다. `OrderStockTest`는 재고 부족 주문이 부분 차감을 남기는 순간 잡아낸다. `StockControllerTest`는 재고 조정이 준영속 엔티티 위에서 사라져 200만 나가는 순간 잡아낸다. `SecurityConfigTest`는 점주 API가 토큰 없이 열리거나 손님 경로가 잠기거나 401이 RsData 봉투를 잃는 순간 잡아낸다. `RsDataEnvelopeTest`는 컨트롤러 메서드나 예외 핸들러가 RsData나 `ResponseEntity<RsData>` 말고 다른 것을 돌려주는 순간 잡아낸다. 반환형을 제네릭까지 풀어 보므로 `ResponseEntity<String>`도 걸린다. 핸들러 메서드를 거치지 않고 /error로 나가는 응답은 보지 못하고, 보안 필터의 401은 `SecurityConfigTest`가 봉투까지 본다.
+회귀 방지선이 여덟 있다. `OrderControllerTest`의 가격 스냅샷 테스트는 조회 경로가 `orderItem.getOrderPrice` 대신 `getMenu().getMenuPrice`를 읽는 순간 잡아내고, 대기번호 조회 테스트는 손님에게 열린 응답에 이메일이나 orderId가 실리는 순간 잡아낸다. `FileUploadControllerTest`는 업로드 응답 URL에 호스트가 붙는 순간, 그리고 실제 서버에서 정확히 5MB인 이미지가 거부되거나 5MB를 넘은 이미지가 400-1 봉투 말고 다른 응답을 받는 순간 잡아낸다. `MenuWriteTransactionTest`는 메뉴 생성과 수정과 삭제가 readOnly 트랜잭션에 갇혀 SQL이 조용히 사라지는 순간, 메뉴 등록이 재고 행을 함께 만들지 않게 되는 순간, 그리고 등록자가 토큰의 이메일로 기록되지 않거나 삭제에 등록자 비교가 되살아나는 순간 잡아낸다. `OrderStockTest`는 재고 부족 주문이 부분 차감을 남기는 순간 잡아낸다. `StockControllerTest`는 재고 조정이 준영속 엔티티 위에서 사라져 200만 나가는 순간 잡아낸다. `SecurityConfigTest`는 점주 API가 토큰 없이 열리거나 손님 경로가 잠기거나 401이 RsData 봉투를 잃는 순간, 그리고 CORS가 다시 열리는 순간 잡아낸다. 프리플라이트는 보안 필터 체인의 CorsFilter를, Origin을 실은 `GET /api/menu`는 MVC 쪽 CORS를 보고, localhost:3000이 아닌 출처만 여는 설정과 다른 핸들러 하나의 `@CrossOrigin`은 보지 못한다. `AuthControllerTest`는 로그인 응답의 `expiresIn`이 토큰의 실제 수명과 어긋나는 순간 잡아낸다. BFF가 그 값을 쿠키 수명으로 쓴다. `RsDataEnvelopeTest`는 컨트롤러 메서드나 예외 핸들러가 RsData나 `ResponseEntity<RsData>` 말고 다른 것을 돌려주는 순간 잡아낸다. 반환형을 제네릭까지 풀어 보므로 `ResponseEntity<String>`도 걸린다. 핸들러 메서드를 거치지 않고 /error로 나가는 응답은 보지 못하고, 보안 필터의 401은 `SecurityConfigTest`가 봉투까지 본다.
 
 **검증 대상이 트랜잭션 경계이면 테스트에 `@Transactional`을 붙이지 않는다.** 붙이는 순간 테스트가 read-write 트랜잭션을 먼저 열어, 서비스의 `readOnly = true`가 거기 참여만 하고 속성이 무시된다. 잡으려던 결함이 통째로 가려진다. `MenuWriteTransactionTest`가 `@Transactional` 없이 서서 만든 행을 `@AfterEach`로 직접 지우는 이유가 이것이다.
 
@@ -118,12 +121,16 @@ com.cafekiosk
 **`src/app/api/*`는 페이지용 API가 아니라 백엔드 프록시다.** 브라우저는 8080을 직접 부르지 않고 항상 이 라우트 핸들러를 거친다.
 
 ```
-브라우저 -> /api/order -> http://localhost:8080/api/order
+브라우저 -> /api/order -> ${BACKEND_URL}/api/order
 ```
 
-핸들러가 하는 일은 셋이다. 입력 검증, 필드명 변환, 오류 메시지를 `{ message }` 하나로 정규화하는 것. **필드 변환은 핸들러마다 다르다.** `api/menu/route.ts`는 `menu_name`을 `menuName`으로 바꾸지만 `api/order/route.ts`는 그대로 통과시킨다. 고치기 전에 해당 파일을 읽는다.
+백엔드 주소는 `src/app/api/_lib/backend.ts`의 `backendUrl`로만 만든다. 값은 서버 전용 환경 변수 `BACKEND_URL`이고 `NEXT_PUBLIC_`을 붙이지 않는다.
+
+핸들러가 하는 일은 셋이다. 입력 검증, 필드명 변환, 오류 메시지를 `{ message }` 하나로 정규화하는 것. 실패 응답은 같은 파일의 `backendErrorMessage`로 읽는다. RsData 봉투의 message만 넘기고 봉투가 아닌 본문은 핸들러의 기본 문구로 둔다. **필드 변환은 핸들러마다 다르다.** `api/menu/route.ts`는 `menu_name`을 `menuName`으로 바꾸지만 `api/order/route.ts`는 그대로 통과시킨다. 고치기 전에 해당 파일을 읽는다.
 
 백엔드 API를 바꾸면 여기도 같이 고친다. 백엔드만 고치고 끝내면 프론트가 조용히 깨진다.
+
+**토큰 쿠키는 `src/app/api/_lib/ownerToken.ts`가 소유한다.** 쿠키 이름은 코드에 한 번만 적힌다. 점주 라우트만 `ownerAuthHeader(request)`로 Bearer를 싣고 손님 라우트는 쿠키를 읽지 않는다. BFF가 401을 따로 만들지 않는다. 누가 무엇을 부를 수 있는지는 백엔드 `SecurityConfig`가 정한다.
 
 Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { params: Promise<{ menuId: string }> }`로 받고 `await` 한다. `api/menu/[menuId]/route.ts` 참고.
 
@@ -134,12 +141,8 @@ Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { param
 | 함정 | 위치 |
 | --- | --- |
 | dev 프로필은 재기동마다 스키마를 드롭하고 시드를 다시 심는다. `ddl-auto: create` | `application.yml` |
-| BFF가 토큰을 다루지 않아 화면의 메뉴 등록, 수정, 삭제, 이미지 업로드가 401을 받는다. 그동안 메뉴 관리는 Swagger로 한다 | `frontend/src/app/api/menu/`, `page.tsx` |
-| 업로드 크기를 컨트롤러에서만 본다. 5MB를 넘는 파일은 컨트롤러에 닿기 전에 multipart 한도에 걸려 매핑 없는 `MaxUploadSizeExceededException`이 되고 413과 Boot 기본 오류 본문으로 나간다. 남은 본문이 `server.tomcat.max-swallow-size` 기본값 2MB를 넘으면 연결이 끊겨 그 응답조차 받지 못할 수 있다. MockMvc는 multipart 한도를 적용하지 않아 테스트로는 보이지 않는다 | `application.yml`, `FileUploadController` |
-| CORS 허용 메서드에 PATCH가 없다. 브라우저가 상태 변경을 직접 부르면 막힌다 | `global/config/WebConfig.java` |
+| 로그인 화면이 아직 없다. 화면의 점주 기능은 개발자 도구 콘솔에서 `fetch('/api/auth/login', ...)`로 BFF 쿠키를 받은 뒤 쓴다 | `frontend/src/app/api/auth/login/route.ts` |
 | `page.tsx`가 1239줄 단일 클라이언트 컴포넌트다. 국소 수정만 하고 전체를 다시 쓰지 않는다 | `frontend/src/app/page.tsx` |
-| 이미지 업로드 두 곳이 BFF를 건너뛰고 8080을 직접 부른다 | `page.tsx:334`, `page.tsx:1031` |
-| `http://localhost:8080`이 10곳에 하드코딩돼 있다. 환경 변수 사용은 0회다 | 프론트 전역, `next.config.ts` 포함 |
 | 관리자 기능이 손님 화면에 섞여 있다. 메뉴 등록, 수정, 삭제 버튼이 손님에게 그대로 보인다. 관리자 기능을 손님 화면에 새로 추가하지 않는다 | `page.tsx:488`, `page.tsx:540`, `page.tsx:619` |
 
 컴포넌트 분리는 그 자체로 별도 작업이지 다른 변경에 끼워 넣을 일이 아니다.
