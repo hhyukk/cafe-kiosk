@@ -46,7 +46,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * 크기 경계는 MockMvc 가 아니라 실제 서버로 본다. MockMvc 는 multipart 한도를 적용하지 않아 요청이
  * 컨트롤러까지 닿으므로, 거기서 본 결과는 실제 서버와 다른 사실이다. 그래서 RANDOM_PORT 로 뜬 Tomcat 에
- * JDK HttpClient 로 multipart 를 직접 보내 정확히 5MB 인 이미지가 올라가는지 본다.
+ * JDK HttpClient 로 multipart 를 직접 보낸다. 정확히 5MB 인 이미지는 올라가고, 1바이트를 넘긴 이미지는
+ * 400-1 봉투로 거부되는지 본다.
  *
  * upload-dir 을 build/ 아래로 돌린 이유:
  * 기본값이 ./uploads 라 테스트가 실제 업로드 폴더에 파일을 흘린다.
@@ -133,6 +134,18 @@ public class FileUploadControllerTest extends AbstractIntegrationTest {
         // 실행마다 5MB 파일이 쌓이지 않게 지운다. 저장 위치는 컨트롤러와 같은 규칙으로 푼다
         String filename = JsonPath.read(response.body(), "$.data.filename");
         Files.deleteIfExists(Paths.get(System.getProperty("user.dir"), uploadDir, filename));
+    }
+
+    @Test
+    @DisplayName("5MB 를 1바이트 넘긴 이미지는 실제 서버에서 400 이고 RsData 봉투로 나간다")
+    void should_5MB를_1바이트_넘긴_이미지는_실제_서버에서_400이다() throws Exception {
+        HttpResponse<String> response = 실제_서버에_업로드(new byte[5 * 1024 * 1024 + 1]);
+
+        // 정확히 5MB 테스트와 같은 이유로 상태 코드를 먼저 본다. 문장까지 고정하는 것은 multipart 예외의
+        // 원문이 응답에 실리지 않고 정해 둔 문장이 나간다는 것을 함께 지키기 위해서다
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(JsonPath.<String>read(response.body(), "$.resultCode")).isEqualTo("400-1");
+        assertThat(JsonPath.<String>read(response.body(), "$.message")).isEqualTo("파일 크기가 업로드 한도를 넘었습니다.");
     }
 
     // 실제 서버로 multipart 를 보낸다.
