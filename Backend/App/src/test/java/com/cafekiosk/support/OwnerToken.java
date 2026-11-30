@@ -6,7 +6,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /**
- * 점주 API 를 부르는 MockMvc 요청에 점주 토큰을 싣는다.
+ * 점주 API 를 부르는 요청에 점주 토큰을 싣는다. MockMvc 요청은 점주_토큰 을 쓰고, 실제 서버에 보내는
+ * HTTP 요청은 점주_인증_헤더 로 Authorization 값을 받아 싣는다.
  *
  * ── 흉내가 아니라 실제로 서명한 토큰이다 ──────────────────────────────────────────
  *
@@ -34,10 +35,15 @@ public final class OwnerToken {
     }
 
     public static RequestPostProcessor 점주_토큰(AccessTokenIssuer accessTokenIssuer) {
-        String token = accessTokenIssuer.issue(테스트_점주_이메일, OwnerRole.ROLE_OWNER);
+        String authorization = 점주_인증_헤더(accessTokenIssuer);
         return request -> {
-            request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+            request.addHeader(HttpHeaders.AUTHORIZATION, authorization);
             return request;
         };
+    }
+
+    // MockMvc 를 거치지 않는 HTTP 클라이언트가 그대로 실을 Authorization 값이다. 위와 같은 토큰을 찍는다
+    public static String 점주_인증_헤더(AccessTokenIssuer accessTokenIssuer) {
+        return "Bearer " + accessTokenIssuer.issue(테스트_점주_이메일, OwnerRole.ROLE_OWNER);
     }
 }

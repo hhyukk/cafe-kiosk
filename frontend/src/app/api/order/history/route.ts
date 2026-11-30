@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
 
 // 손님이 받은 대기번호로 주문 하나를 조회한다. 브라우저는 번호를 POST 본문으로 보내고 백엔드에는
 // GET /api/order/{orderNumber} 로 중계한다. 라우트 이름이 history 인 것은 이메일로 주문 내역을
@@ -9,9 +10,10 @@ export async function POST(request: NextRequest) {
     const orderNumber = body?.orderNumber;
 
     // 숫자만 백엔드로 보낸다. 이 값은 백엔드 URL 의 경로 한 칸이 되는데, ../orders 같은 값을 그대로
-    // 이어 붙이면 fetch 가 경로를 정규화해 다른 백엔드 경로를 부른다. 지금은 그 경로가 토큰 없이 401 로
-    // 막히지만, BFF 가 점주 토큰을 싣기 시작하면 점주 API 로 이어진다. encodeURIComponent 는 점을
-    // 이스케이프하지 않으므로 이 검사를 대신하지 못한다.
+    // 이어 붙이면 fetch 가 경로를 정규화해 다른 백엔드 경로를 부른다. 이 라우트는 손님 라우트라 쿠키의
+    // 토큰을 싣지 않으므로 그 경로는 401 로 막힌다. 그래도 검사를 두는 것은 손님 라우트가 토큰을 싣게
+    // 되는 날 점주 API 를 대신 불러 주는 통로가 되기 때문이다. encodeURIComponent 는 점을 이스케이프하지
+    // 않으므로 이 검사를 대신하지 못한다.
     if (typeof orderNumber !== "string" || !/^\d+$/.test(orderNumber)) {
       return NextResponse.json(
         { message: "대기번호는 숫자로 입력해주세요." },
@@ -20,7 +22,7 @@ export async function POST(request: NextRequest) {
     }
 
     const backendResponse = await fetch(
-      `http://localhost:8080/api/order/${orderNumber}`,
+      backendUrl(`/api/order/${orderNumber}`),
       {
         method: "GET",
         // 주문 상태는 계속 바뀐다. 캐시된 응답이 돌아오면 손님이 지난 상태를 보게 된다
@@ -36,14 +38,10 @@ export async function POST(request: NextRequest) {
     }
 
     if (!backendResponse.ok) {
-      let message = "주문 조회에 실패했습니다.";
-      try {
-        const errorBody = await backendResponse.json();
-        message =
-          errorBody.message || errorBody.msg || errorBody.error || message;
-      } catch {
-        // ignore
-      }
+      const message = await backendErrorMessage(
+        backendResponse,
+        "주문 조회에 실패했습니다."
+      );
       return NextResponse.json(
         { message },
         { status: backendResponse.status }

@@ -331,7 +331,7 @@ export default function Home() {
       const formDataToUpload = new FormData();
       formDataToUpload.append('file', imageFile);
 
-      const response = await fetch('http://localhost:8080/api/upload/image', {
+      const response = await fetch('/api/upload/image', {
         method: 'POST',
         body: formDataToUpload,
       });
@@ -1028,7 +1028,7 @@ export default function Home() {
                             const formDataToUpload = new FormData();
                             formDataToUpload.append('file', editImageFile);
 
-                            const uploadResponse = await fetch('http://localhost:8080/api/upload/image', {
+                            const uploadResponse = await fetch('/api/upload/image', {
                               method: 'POST',
                               body: formDataToUpload,
                             });

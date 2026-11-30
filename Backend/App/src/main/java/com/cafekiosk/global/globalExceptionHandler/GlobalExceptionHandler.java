@@ -15,6 +15,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.Comparator;
 import java.util.NoSuchElementException;
@@ -69,6 +70,24 @@ public class GlobalExceptionHandler {
                 new RsData<>(
                         "400-1",
                         ex.getMessage()
+                ),
+                BAD_REQUEST
+        );
+    }
+
+    // 400 : BAD REQUEST. multipart 한도를 넘은 업로드. 이미지는 5MB 이하만 받는다.
+    //       이 예외는 컨트롤러가 아니라 DispatcherServlet 이 multipart 를 풀 때 터지므로 핸들러 없이 여기 닿는다.
+    //       매핑이 없으면 Spring 이 413 으로 /error 에 넘겨 Boot 기본 오류 본문이 나간다.
+    //
+    //       문장에 5MB 를 적지 않는다. 한도의 정본은 application.yml 의 multipart 설정이라, 숫자를 적으면
+    //       설정이 바뀌는 날 문장이 거짓이 된다. 예외 메시지도 쓰지 않는다. 손님이 읽을 문장이 아니고,
+    //       원인에는 Tomcat 이 쓴 한도 문장이 담겨 있다.
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<RsData<Void>> handle(MaxUploadSizeExceededException ex) {
+        return new ResponseEntity<>(
+                new RsData<>(
+                        "400-1",
+                        "파일 크기가 업로드 한도를 넘었습니다."
                 ),
                 BAD_REQUEST
         );

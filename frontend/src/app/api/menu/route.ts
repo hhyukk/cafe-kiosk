@@ -1,19 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
+import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
+import { ownerAuthHeader } from "@/app/api/_lib/ownerToken";
 
 export async function GET() {
   try {
-    const backendResponse = await fetch("http://localhost:8080/api/menu", {
+    const backendResponse = await fetch(backendUrl("/api/menu"), {
       cache: "no-store",
     });
 
     if (!backendResponse.ok) {
-      let errorMessage = "백엔드 메뉴 조회에 실패했습니다.";
-      try {
-        const errorBody = await backendResponse.text();
-        if (errorBody) errorMessage = errorBody;
-      } catch {
-        // ignore
-      }
+      const errorMessage = await backendErrorMessage(
+        backendResponse,
+        "백엔드 메뉴 조회에 실패했습니다."
+      );
       return NextResponse.json(
         { message: errorMessage },
         { status: backendResponse.status }
@@ -60,9 +59,9 @@ export async function POST(request: NextRequest) {
     }
 
     // 실제 백엔드 서버로 데이터 전송
-    const backendResponse = await fetch("http://localhost:8080/api/menu", {
+    const backendResponse = await fetch(backendUrl("/api/menu"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...ownerAuthHeader(request) },
       body: JSON.stringify({
         category: body.category,
         menuName: body.menu_name,
@@ -72,13 +71,10 @@ export async function POST(request: NextRequest) {
     });
 
     if (!backendResponse.ok) {
-      let errorMessage = "백엔드 메뉴 생성에 실패했습니다.";
-      try {
-        const errorText = await backendResponse.text();
-        errorMessage = errorText || errorMessage;
-      } catch {
-        // ignore
-      }
+      const errorMessage = await backendErrorMessage(
+        backendResponse,
+        "백엔드 메뉴 생성에 실패했습니다."
+      );
       return NextResponse.json(
         { message: errorMessage },
         { status: backendResponse.status }

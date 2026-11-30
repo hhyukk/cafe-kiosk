@@ -45,11 +45,9 @@ public class FileUploadController {
             throw new IllegalArgumentException("이미지 파일만 업로드 가능합니다");
         }
 
-        long maxSize = 5 * 1024 * 1024; // 5MB
-        if (file.getSize() > maxSize) {
-            log.warn("파일 크기 초과: {} bytes", file.getSize());
-            throw new IllegalArgumentException("파일 크기는 5MB를 초과할 수 없습니다");
-        }
+        // 크기는 여기서 재지 않는다. 5MB 를 넘는 파일은 컨트롤러에 닿기 전에 multipart 의 파일 한도에서
+        // 거절되고 GlobalExceptionHandler 가 400-1 봉투로 옮긴다. 여기 검사를 두면 실제 서버에서는 닿지 않는
+        // 두 번째 기준이 생겨 한도를 바꾸는 날 한쪽만 바뀐다. 이 경계는 FileUploadControllerTest 가 실제 서버로 지킨다.
 
         Path uploadPath = Paths.get(uploadDir).isAbsolute()
                 ? Paths.get(uploadDir)

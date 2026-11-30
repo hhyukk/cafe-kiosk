@@ -4,7 +4,6 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -39,13 +38,26 @@ import org.springframework.security.web.SecurityFilterChain;
  * 막히면 500 이 아니라 401 이 나간다. 재고 행 없는 메뉴를 주문했을 때 일부러 드러내는 500 이
  * 인증 문제로 둔갑하는 셈이다. 바깥에서 /error 를 직접 부르는 요청은 디스패치가 달라 여전히 잠겨 있다.
  *
- * ── 끄는 것 셋 ────────────────────────────────────────────────────────────────
+ * ── 끄는 것 넷 ────────────────────────────────────────────────────────────────
  *
  * 세션. 토큰이 신원을 들고 오므로 서버가 기억할 것이 없다.
  *
  * CSRF. CSRF 는 브라우저가 쿠키를 저절로 실어 보내는 성질을 노린다. 이 서버는 쿠키가 아니라
  * Authorization 헤더로 자격을 받고, 헤더는 브라우저가 저절로 싣지 않는다. 방어가 필요 없어진
  * 것이 아니라 자리가 옮겨 간다. 토큰을 쿠키로 들고 있는 것은 BFF 이므로 CSRF 는 거기서 막는다.
+ *
+ * CORS. 브라우저는 이 서버를 직접 부르지 않고 BFF 를 거친다. docs/REQUIREMENTS.md C-04 다. BFF 에서
+ * 이 서버로 오는 요청은 서버 간 호출이라 CORS 가 끼지 않으므로, 어느 출처에도 교차 출처 허락 헤더를
+ * 내지 않는다.
+ *
+ * CORS 설정을 두지 않는 것으로 끝내지 않고 끄는 줄을 적는 이유가 있다. Spring Security 는 컨텍스트에
+ * UrlBasedCorsConfigurationSource 빈이 하나라도 있으면 HttpSecurity 를 만들 때 cors 를 스스로 건다.
+ * 자리는 HttpSecurityConfiguration.applyCorsIfAvailable 이다. 끄는 줄이 없으면 꺼진 상태가 그 빈이
+ * 없다는 조건에 기대게 되고, 누가 그 빈을 하나 더하는 순간 아무 경고 없이 CORS 가 열린다. 이 줄은 그
+ * 자동 적용보다 늦게 돌아 CorsConfigurer 를 걷어 낸다.
+ *
+ * 다시 열어야 하면 이 줄과 C-04 를 함께 고친다. 빈만 더해서는 아무 일도 일어나지 않는다. 다시 열리는
+ * 순간은 SecurityConfigTest 가 잡는다.
  *
  * 기본 LogoutFilter. 세션을 비우고 /login?logout 으로 보내는 폼 로그인용이다. 지울 세션이 없는
  * 이 서버에 남겨 두면 /logout 이 302 를 내는 엉뚱한 엔드포인트 하나만 생긴다. 로그아웃은
@@ -70,9 +82,7 @@ public class SecurityConfig {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
-                // WebConfig 의 CORS 설정을 그대로 쓴다. 보안 필터가 MVC 보다 먼저 돌므로 여기서 켜지
-                // 않으면 Authorization 헤더가 없는 프리플라이트가 인증 없는 요청으로 막힌다
-                .cors(Customizer.withDefaults())
+                .cors(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .logout(AbstractHttpConfigurer::disable)

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { backendErrorMessage, backendUrl } from "@/app/api/_lib/backend";
+import { ownerAuthHeader } from "@/app/api/_lib/ownerToken";
 
 // Next.js 16부터 라우트 핸들러의 params 는 Promise 다.
 export async function DELETE(
@@ -21,22 +23,18 @@ export async function DELETE(
     }
 
     const backendResponse = await fetch(
-      `http://localhost:8080/api/menu/delete/${menuId}`,
+      backendUrl(`/api/menu/delete/${menuId}`),
       {
         method: "DELETE",
+        headers: ownerAuthHeader(request),
       }
     );
 
     if (!backendResponse.ok) {
-      let message = "백엔드 메뉴 삭제에 실패했습니다.";
-      try {
-        const errorText = await backendResponse.text();
-        if (errorText) {
-          message = errorText;
-        }
-      } catch {
-        // ignore
-      }
+      const message = await backendErrorMessage(
+        backendResponse,
+        "백엔드 메뉴 삭제에 실패했습니다."
+      );
       return NextResponse.json(
         { message },
         { status: backendResponse.status }
@@ -98,11 +96,12 @@ export async function PUT(
     }
 
     const backendResponse = await fetch(
-      `http://localhost:8080/api/menu/modify/${menuId}`,
+      backendUrl(`/api/menu/modify/${menuId}`),
       {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
+          ...ownerAuthHeader(request),
         },
         body: JSON.stringify({
           menu_id: Number(menuId),
@@ -115,15 +114,10 @@ export async function PUT(
     );
 
     if (!backendResponse.ok) {
-      let message = "백엔드 메뉴 수정에 실패했습니다.";
-      try {
-        const errorText = await backendResponse.text();
-        if (errorText) {
-          message = errorText;
-        }
-      } catch {
-        // ignore
-      }
+      const message = await backendErrorMessage(
+        backendResponse,
+        "백엔드 메뉴 수정에 실패했습니다."
+      );
       return NextResponse.json(
         { message },
         { status: backendResponse.status }
