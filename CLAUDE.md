@@ -143,7 +143,6 @@ Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { param
 | 함정 | 위치 |
 | --- | --- |
 | dev 프로필은 재기동마다 스키마를 드롭하고 시드를 다시 심는다. `ddl-auto: create` | `application.yml` |
-| 로그인 화면이 아직 없다. 화면의 점주 기능은 개발자 도구 콘솔에서 `fetch('/api/auth/login', ...)`로 BFF 쿠키를 받은 뒤 쓴다 | `frontend/src/app/api/auth/login/route.ts` |
 | `page.tsx`가 1239줄 단일 클라이언트 컴포넌트다. 국소 수정만 하고 전체를 다시 쓰지 않는다 | `frontend/src/app/page.tsx` |
 | 관리자 기능이 손님 화면에 섞여 있다. 메뉴 등록, 수정, 삭제 버튼이 손님에게 그대로 보인다. 관리자 기능을 손님 화면에 새로 추가하지 않는다 | `page.tsx:488`, `page.tsx:540`, `page.tsx:619` |
 
