@@ -1,8 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
+import { safeNextPath } from "@/app/login/safeNextPath";
 
-export default function LoginForm() {
+type LoginFormProps = {
+  // 판정하지 않은 next 쿼리 원문이다. 링크의 href 처럼 렌더에 쓰는 순간 판정을 거치지 않는 이동 경로가
+  // 하나 더 생기므로, 로그인이 성공한 뒤 safeNextPath 를 거쳐서만 쓴다.
+  next: string | undefined;
+};
+
+export default function LoginForm({ next }: LoginFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -27,10 +34,10 @@ export default function LoginForm() {
         // 다시 쓸 수 있다. 문서 이동이면 행선지가 새 쿠키를 든 첫 방문과 똑같이 그려진다. assign 이 아니라
         // replace 라서 뒤로 가기가 이 폼으로 돌아오지 않는다.
         //
-        // 관리자 기능이 아직 / 에 있어서 / 로 보낸다.
+        // 행선지는 safeNextPath 가 고른다. next 가 이 앱 안의 경로가 아니면 기본 경로로 간다.
         //
         // 제출 중 상태를 풀지 않는다. 이동이 끝나기 전에 다시 눌러 로그인 요청이 한 번 더 나가지 않게 한다.
-        window.location.replace("/");
+        window.location.replace(safeNextPath(next, window.location.origin));
         return;
       }
 
