@@ -61,8 +61,6 @@ resultCode는 상태 코드에 일련번호를 붙인 문자열이다. 200-1, 40
 
 BFF 는 로그인 응답의 토큰을 `ownerToken` 쿠키로 심는다. httpOnly, SameSite=Lax, Path=/ 이고 Secure 는 production 에서만 켜며, 수명은 로그인 응답의 `expiresIn` 을 Max-Age 로 쓴다. 점주 라우트만 쿠키의 토큰을 Authorization 헤더에 Bearer 로 실어 백엔드로 보내고, 백엔드는 쿠키를 읽지 않는다. 백엔드가 꺼 둔 CSRF 방어는 SameSite=Lax 가 BFF 에서 맡는다. 판단은 `docs/ADR/ADR-0008` 에 있다.
 
-현재 구현 메모. 로그인 화면이 아직 없다. 화면을 나누기 전까지 점주는 개발자 도구 콘솔에서 BFF 의 `POST /api/auth/login` 을 불러 쿠키를 받는다.
-
 ### 2-4. CORS
 
 백엔드는 CORS를 열지 않는다. 브라우저는 백엔드를 직접 부르지 않고 BFF만 부른다. C-04. BFF에서 백엔드로 가는 요청은 서버 간 호출이라 CORS가 끼지 않는다. 그래서 어느 출처에도 교차 출처 허락 헤더를 내지 않는다. 다른 출처가 보낸 프리플라이트는 인가에서 401로 끝나고, 실제 요청에도 허락 헤더가 붙지 않는다. NFR-SEC-03.
