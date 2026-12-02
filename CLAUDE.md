@@ -134,6 +134,8 @@ com.cafekiosk
 
 Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { params: Promise<{ menuId: string }> }`로 받고 `await` 한다. `api/menu/[menuId]/route.ts` 참고.
 
+**같은 자리의 동적 세그먼트는 이름이 같아야 한다.** 동적 폴더를 새로 만들 때는 같은 부모 아래 이미 있는 동적 폴더의 이름을 먼저 본다. `api/order/[orderNumber]` 옆에 `api/order/[orderId]/status`를 두면 16.0.10의 `next build`는 통과하고 라우트 표에 둘을 나란히 찍는다. 그런데 `next dev`는 뜨는 도중에 `You cannot use different slug names for the same dynamic path` 오류로 멈추고, `next start`는 Ready까지 뜬 뒤 요청을 받으면 500을 낸다. CI는 build만 돌려 이것을 잡지 못한다. 주문 상태를 바꾸는 BFF가 백엔드 경로를 따르지 않고 `api/orders/[orderId]/status`에 있는 이유가 이것이다.
+
 페이지의 props는 `PageProps<'/order/[orderNumber]'>`처럼 Next가 만들어 주는 전역 도우미로 받는다. 지금 쓰는 16.0.10의 빌드 검사는 라우트 핸들러의 `params`가 `Promise`인지는 보지만 페이지 props는 `any`로 본다. 그래서 `params`를 손으로 동기 객체라고 적어도 `next build`가 통과하고, 실행하면 값이 `undefined`다.
 
 ## 함정
