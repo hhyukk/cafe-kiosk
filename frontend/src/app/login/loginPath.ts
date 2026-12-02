@@ -6,3 +6,14 @@
 export function loginPath(next: string): string {
   return `/login?next=${encodeURIComponent(next)}`;
 }
+
+// 지금 화면을 next 로 실어 로그인 화면으로 문서 이동한다. 브라우저에서만 부른다.
+//
+// 클라이언트 라우터로 옮기지 않는다. 로그인 상태는 BFF 응답이 쿠키로 바꾸므로 라우터는 그 변화를 모르고,
+// 바뀌기 전에 받아 둔 화면을 다시 쓸 수 있다. LoginForm 이 로그인 뒤 문서 이동을 하는 것과 같은 이유다.
+// assign 이 아니라 replace 라서 뒤로 가기가 떠나온 화면으로 돌아오지 않는다.
+export function redirectToLogin(): void {
+  window.location.replace(
+    loginPath(window.location.pathname + window.location.search)
+  );
+}

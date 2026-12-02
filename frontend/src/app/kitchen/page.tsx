@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import LogoutButton from "@/app/_owner/LogoutButton";
 import { requireOwnerLogin } from "@/app/_owner/requireOwnerLogin";
 
 export const metadata: Metadata = {
@@ -13,6 +14,7 @@ export default async function KitchenPage() {
     <div className="min-h-screen bg-slate-100 px-4 py-6">
       <header className="mx-auto flex max-w-6xl items-center justify-between">
         <h1 className="text-xl font-semibold text-slate-800">주방</h1>
+        <LogoutButton />
       </header>
     </div>
   );
