@@ -3,18 +3,33 @@
 import { useState } from "react";
 import { formatPrice } from "@/app/admin/formatPrice";
 import MenuFormModal from "@/app/admin/MenuFormModal";
-import { createMenu, type MenuFormValues } from "@/app/admin/menus";
+import {
+  createMenu,
+  modifyMenu,
+  type MenuFormValues,
+  type MenuItem,
+} from "@/app/admin/menus";
 import { useMenus } from "@/app/admin/useMenus";
 
 const EMPTY_FORM: MenuFormValues = { category: "", menu_name: "", price: "" };
 
-// 관리자 메뉴 탭의 내용이다. 판매 중인 메뉴를 사진, 이름, 분류, 가격 표로 보여 주고 메뉴를 등록한다.
+// 수정 창의 칸을 지금 메뉴의 값으로 채운다. 폼은 칸의 값을 문자열로 다루므로 가격도 문자열로 바꾼다
+function toFormValues(menu: MenuItem): MenuFormValues {
+  return {
+    category: menu.category,
+    menu_name: menu.menu_name,
+    price: String(menu.price),
+  };
+}
+
+// 관리자 메뉴 탭의 내용이다. 판매 중인 메뉴를 사진, 이름, 분류, 가격 표로 보여 주고 메뉴를 등록하고 고친다.
 //
 // 사진이 깨져도 숨기지 않는다. 손님 화면은 깨진 사진을 감추지만, 관리자 표에서는 고칠 대상으로 보이는
 // 편이 낫다.
 export default function MenuTab() {
   const { menus, loadError, reload } = useMenus();
   const [isCreating, setIsCreating] = useState(false);
+  const [editing, setEditing] = useState<MenuItem | null>(null);
   // 동작이 성공했을 때 띄우는 문장이다. 조회 오류와 따로 둔다. 한 상태에 두면 성공 뒤 다시 읽은 조회가
   // 이 문장을 곧바로 지운다.
   const [notice, setNotice] = useState("");
@@ -28,6 +43,18 @@ export default function MenuTab() {
   // 끼워 넣으려면 서버가 정한 값을 흉내 내야 한다.
   const handleCreated = (message: string) => {
     setIsCreating(false);
+    setNotice(message);
+    reload();
+  };
+
+  const openEdit = (menu: MenuItem) => {
+    setNotice("");
+    setEditing(menu);
+  };
+
+  // 고친 뒤에도 다시 읽는다. 화면이 보낸 값이 아니라 서버가 저장한 값을 보여야 한다
+  const handleEdited = (message: string) => {
+    setEditing(null);
     setNotice(message);
     reload();
   };
@@ -79,12 +106,13 @@ export default function MenuTab() {
                 <th className="px-4 py-3">이름</th>
                 <th className="px-4 py-3">분류</th>
                 <th className="w-32 px-4 py-3 text-right">가격</th>
+                <th className="w-28 px-4 py-3 text-center">관리</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {menus.length === 0 ? (
                 <tr>
-                  <td className="px-4 py-6 text-center text-slate-500" colSpan={4}>
+                  <td className="px-4 py-6 text-center text-slate-500" colSpan={5}>
                     판매 중인 메뉴가 없습니다.
                   </td>
                 </tr>
@@ -109,6 +137,15 @@ export default function MenuTab() {
                     <td className="px-4 py-3 text-right font-semibold text-slate-800">
                       {formatPrice(menu.price)}
                     </td>
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(menu)}
+                        className="rounded-md border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
+                      >
+                        수정
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -125,6 +162,17 @@ export default function MenuTab() {
           save={createMenu}
           onSaved={handleCreated}
           onClose={() => setIsCreating(false)}
+        />
+      )}
+
+      {editing !== null && (
+        <MenuFormModal
+          title="메뉴 수정"
+          submitLabel="수정하기"
+          initial={toFormValues(editing)}
+          save={(values, file) => modifyMenu(editing, values, file)}
+          onSaved={handleEdited}
+          onClose={() => setEditing(null)}
         />
       )}
     </>
