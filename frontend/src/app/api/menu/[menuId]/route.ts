@@ -124,14 +124,13 @@ export async function PUT(
       );
     }
 
+    // 백엔드는 RsData 봉투로 준다. 화면은 message 만 읽으므로 그것만 넘긴다
     let message = "메뉴가 수정되었습니다.";
     try {
-      const data = await backendResponse.json();
-      if (data && (data.message || data.msg)) {
-        message = data.message || data.msg;
-      }
+      const responseBody = await backendResponse.json();
+      message = responseBody.message || message;
     } catch {
-      // ignore (RsData가 text로 올 수도 있음)
+      // ignore
     }
 
     return NextResponse.json({ message }, { status: 200 });
