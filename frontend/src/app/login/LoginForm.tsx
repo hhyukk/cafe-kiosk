@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { bffErrorMessage } from "@/app/_owner/ownerFetch";
 import { safeNextPath } from "@/app/login/safeNextPath";
 
 type LoginFormProps = {
@@ -43,12 +44,10 @@ export default function LoginForm({ next }: LoginFormProps) {
 
       // BFF 가 준 문장을 그대로 띄운다. 이메일과 비밀번호 중 어느 쪽이 틀렸는지 말하지 않는 것은 백엔드가
       // 지키는 규칙이라, 화면이 상태 코드를 보고 문장을 지어내면 그 규칙이 화면에서 깨질 수 있다.
-      const body = await response.json().catch(() => null);
-      setErrorMessage(
-        typeof body?.message === "string" && body.message !== ""
-          ? body.message
-          : "로그인에 실패했습니다."
-      );
+      //
+      // 문장 고르기는 bffErrorMessage 에 맡긴다. 이 try 안에 조건식을 두면 React Compiler 가 이 컴포넌트를
+      // 통째로 건너뛰어 컴파일러 규칙이 하나도 돌지 않는다. 조건식이 모듈 함수 안에 있으면 상관없다.
+      setErrorMessage(await bffErrorMessage(response, "로그인에 실패했습니다."));
     } catch (err) {
       console.error(err);
       setErrorMessage("로그인 중 오류가 발생했습니다.");
