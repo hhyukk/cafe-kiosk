@@ -17,8 +17,8 @@ export const DEFAULT_NEXT_PATH = "/";
 // //evil.com 이라, 그것을 돌려주면 프로토콜 상대 주소가 되어 남의 사이트로 간다. 원문은 브라우저가
 // 같은 파서로 다시 풀므로 위의 판정이 그대로 맞는다.
 //
-// next 는 쿼리에서 한 번 풀린 값이다. 로그인으로 보내는 쪽은 경로에 ? 나 & 나 # 가 있으면
-// encodeURIComponent 로 감싸 실어야 그 경로가 그대로 돌아온다.
+// next 는 쿼리에서 한 번 풀린 값이다. 로그인으로 보내는 주소는 같은 폴더의 loginPath 가 만든다. 거기서
+// encodeURIComponent 로 감싸야 ? 나 & 나 # 가 든 경로가 그대로 돌아온다.
 export function safeNextPath(next: string | undefined, origin: string): string {
   if (next === undefined) {
     return DEFAULT_NEXT_PATH;
