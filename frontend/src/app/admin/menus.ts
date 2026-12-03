@@ -153,3 +153,27 @@ export function modifyMenu(
     "메뉴를 수정하지 못했습니다."
   );
 }
+
+// 메뉴의 판매를 멈춘다. 백엔드는 행을 지우지 않고 판매 중단 시각을 찍는다. 그 메뉴는 목록과 수정과 주문에서
+// 빠지고 과거 주문은 그대로 남는다. 401 은 ownerFetch 가 로그인으로 보낸다.
+export async function discontinueMenu(menu: MenuItem): Promise<ActionResult> {
+  try {
+    const response = await ownerFetch(`/api/menu/${menu.menu_id}`, {
+      method: "DELETE",
+    });
+    if (!response.ok) {
+      return {
+        ok: false,
+        message: await bffErrorMessage(
+          response,
+          "메뉴를 판매 중단하지 못했습니다."
+        ),
+      };
+    }
+    const body = await response.json();
+    return { ok: true, message: body.message };
+  } catch (err) {
+    console.error(err);
+    return { ok: false, message: "메뉴를 판매 중단하지 못했습니다." };
+  }
+}

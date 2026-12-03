@@ -5,6 +5,7 @@ import { formatPrice } from "@/app/admin/formatPrice";
 import MenuFormModal from "@/app/admin/MenuFormModal";
 import {
   createMenu,
+  discontinueMenu,
   modifyMenu,
   type MenuFormValues,
   type MenuItem,
@@ -22,7 +23,8 @@ function toFormValues(menu: MenuItem): MenuFormValues {
   };
 }
 
-// 관리자 메뉴 탭의 내용이다. 판매 중인 메뉴를 사진, 이름, 분류, 가격 표로 보여 주고 메뉴를 등록하고 고친다.
+// 관리자 메뉴 탭의 내용이다. 판매 중인 메뉴를 사진, 이름, 분류, 가격 표로 보여 주고 메뉴를 등록하고 고치고
+// 판매를 멈춘다.
 //
 // 사진이 깨져도 숨기지 않는다. 손님 화면은 깨진 사진을 감추지만, 관리자 표에서는 고칠 대상으로 보이는
 // 편이 낫다.
@@ -33,9 +35,16 @@ export default function MenuTab() {
   // 동작이 성공했을 때 띄우는 문장이다. 조회 오류와 따로 둔다. 한 상태에 두면 성공 뒤 다시 읽은 조회가
   // 이 문장을 곧바로 지운다.
   const [notice, setNotice] = useState("");
+  // 표에서 바로 하는 동작인 판매 중단이 실패했을 때의 문장이다. 등록과 수정의 실패는 창 안에 뜬다
+  const [actionError, setActionError] = useState("");
+  // 판매 중단 요청이 나가 있는 메뉴다. 있는 동안 모든 행의 버튼을 막는다. 멈추는 중인 메뉴를 고치거나
+  // 두 번 누르지 않게 한다. 주방 화면이 상태를 바꾸는 동안 모든 카드의 버튼을 막는 것과 같다
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const busy = deletingId !== null;
 
   const openCreate = () => {
     setNotice("");
+    setActionError("");
     setIsCreating(true);
   };
 
@@ -49,6 +58,7 @@ export default function MenuTab() {
 
   const openEdit = (menu: MenuItem) => {
     setNotice("");
+    setActionError("");
     setEditing(menu);
   };
 
@@ -57,6 +67,31 @@ export default function MenuTab() {
     setEditing(null);
     setNotice(message);
     reload();
+  };
+
+  // 판매 중단은 이 화면에서 되돌릴 방법이 없어 한 번 더 묻는다. 권한을 묻는 자리가 아니다. 누가 멈출 수
+  // 있는지는 백엔드가 점주 토큰으로 판단한다.
+  const handleDiscontinue = async (menu: MenuItem) => {
+    if (busy) return;
+    if (
+      !window.confirm(
+        `'${menu.menu_name}' 메뉴를 판매 중단할까요? 손님 목록과 주문에서 빠지고, 이 화면에서는 되돌릴 수 없습니다.`
+      )
+    ) {
+      return;
+    }
+
+    setDeletingId(menu.menu_id);
+    setNotice("");
+    setActionError("");
+    const result = await discontinueMenu(menu);
+    if (result.ok) {
+      setNotice(result.message);
+      reload();
+    } else {
+      setActionError(result.message);
+    }
+    setDeletingId(null);
   };
 
   if (menus === null) {
@@ -90,6 +125,14 @@ export default function MenuTab() {
             {notice}
           </p>
         )}
+        {actionError !== "" && (
+          <p
+            role="alert"
+            className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800"
+          >
+            {actionError}
+          </p>
+        )}
         {loadError && (
           <p
             role="alert"
@@ -106,7 +149,7 @@ export default function MenuTab() {
                 <th className="px-4 py-3">이름</th>
                 <th className="px-4 py-3">분류</th>
                 <th className="w-32 px-4 py-3 text-right">가격</th>
-                <th className="w-28 px-4 py-3 text-center">관리</th>
+                <th className="w-40 px-4 py-3 text-center">관리</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -137,14 +180,25 @@ export default function MenuTab() {
                     <td className="px-4 py-3 text-right font-semibold text-slate-800">
                       {formatPrice(menu.price)}
                     </td>
-                    <td className="px-4 py-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(menu)}
-                        className="rounded-md border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
-                      >
-                        수정
-                      </button>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(menu)}
+                          disabled={busy}
+                          className="rounded-md border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          수정
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDiscontinue(menu)}
+                          disabled={busy}
+                          className="rounded-md border border-rose-300 px-3 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {deletingId === menu.menu_id ? "중단 중..." : "삭제"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
