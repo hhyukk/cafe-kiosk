@@ -140,6 +140,8 @@ Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { param
 
 페이지의 props는 `PageProps<'/order/[orderNumber]'>`처럼 Next가 만들어 주는 전역 도우미로 받는다. 지금 쓰는 16.0.10의 빌드 검사는 라우트 핸들러의 `params`가 `Promise`인지는 보지만 페이지 props는 `any`로 본다. 그래서 `params`를 손으로 동기 객체라고 적어도 `next build`가 통과하고, 실행하면 값이 `undefined`다.
 
+**lint는 React Compiler 규칙을 error로 켠다.** eslint-config-next 16.0.10이 react-hooks 7.0.1의 `set-state-in-effect`, `refs`, `immutability`, `purity` 같은 규칙을 error로 두어 CI가 막는다. 컴포넌트 안의 함수를 effect에서 부르면 그 함수의 setState가 await 뒤에 있어도 `set-state-in-effect` 오류다. 조회 루프와 플래그는 effect 안에 둔다. `kitchen/KitchenBoard.tsx` 참고. `react-hooks/todo` 경고가 난 컴포넌트는 컴파일러가 통째로 건너뛰어 이 규칙들을 하나도 받지 않는다. 그 경고는 `eslint.config.mjs`가 켜 둔 것이고, 새 컴포넌트에는 남기지 않는다. try의 finally, try 안의 throw와 삼항, `&&`, `?.`가 흔한 원인이라, 실패할 수 있는 처리는 컴포넌트 밖 모듈 함수가 결과 객체로 돌려주게 한다. `page.tsx`는 그 경고가 남아 있어 이 검사를 받지 않는다.
+
 ## 함정
 
 아래는 아직 남아 있는 것들이다. 지나가다 겸사겸사 고치는 것은 좋지만, **새 코드에서 이 패턴을 따라하지 않는다.**
