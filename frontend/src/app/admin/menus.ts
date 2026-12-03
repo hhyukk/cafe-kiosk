@@ -1,4 +1,4 @@
-import { bffErrorMessage } from "@/app/_owner/ownerFetch";
+import { bffErrorMessage, ownerFetch } from "@/app/_owner/ownerFetch";
 
 // GET /api/menu 가 돌려주는 메뉴 하나. 백엔드 MenuDto.MenuListResponse 를 BFF 가 이름 그대로 넘긴다.
 export type MenuItem = {
@@ -38,5 +38,81 @@ export async function fetchMenus(): Promise<MenusResult> {
   } catch (err) {
     console.error(err);
     return { ok: false, message: "메뉴 목록을 불러오지 못했습니다." };
+  }
+}
+
+// 메뉴 폼이 다루는 값이다. 칸에 적힌 그대로 담아 가격도 문자열이다.
+export type MenuFormValues = {
+  category: string;
+  menu_name: string;
+  price: string;
+};
+
+export type ActionResult =
+  | { ok: true; message: string }
+  | { ok: false; message: string };
+
+type UploadResult =
+  | { ok: true; imageUrl: string }
+  | { ok: false; message: string };
+
+// 고른 이미지를 올리고 저장된 상대경로를 받는다.
+async function uploadImage(file: File): Promise<UploadResult> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await ownerFetch("/api/upload/image", {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok) {
+    return {
+      ok: false,
+      message: await bffErrorMessage(response, "이미지를 올리지 못했습니다."),
+    };
+  }
+  const body = await response.json();
+  return { ok: true, imageUrl: body.data.imageUrl };
+}
+
+// 메뉴를 등록한다. 이미지를 골랐으면 먼저 올리고 받은 경로를 싣는다. 401 은 ownerFetch 가 로그인으로
+// 보낸다.
+//
+// 등록이 실패해도 앞서 올린 파일은 지우지 않는다. 업로드한 파일을 지우지 않는다는 FR-FILE-08 그대로다.
+//
+// 가격 칸이 비면 parseInt 가 NaN 을 내고 JSON 에서 null 이 된다. BFF 가 그것을 필드 누락으로 거르므로
+// 여기서 따로 보지 않는다.
+export async function createMenu(
+  values: MenuFormValues,
+  file: File | null
+): Promise<ActionResult> {
+  try {
+    let image = "";
+    if (file !== null) {
+      const uploaded = await uploadImage(file);
+      if (!uploaded.ok) return uploaded;
+      image = uploaded.imageUrl;
+    }
+
+    const response = await ownerFetch("/api/menu", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category: values.category,
+        menu_name: values.menu_name,
+        price: parseInt(values.price, 10),
+        image,
+      }),
+    });
+    if (!response.ok) {
+      return {
+        ok: false,
+        message: await bffErrorMessage(response, "메뉴를 등록하지 못했습니다."),
+      };
+    }
+    const body = await response.json();
+    return { ok: true, message: body.message };
+  } catch (err) {
+    console.error(err);
+    return { ok: false, message: "메뉴를 등록하지 못했습니다." };
   }
 }
