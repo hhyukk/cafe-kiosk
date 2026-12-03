@@ -8,16 +8,17 @@ export async function DELETE(
   context: { params: Promise<{ menuId: string }> }
 ) {
   try {
-    // Next context 및 URL 양쪽에서 menuId 추출 (혹시 context 전달이 안 되는 경우 대비)
-    let menuId: string | undefined = (await context.params)?.menuId;
-    if (!menuId) {
-      const segments = request.nextUrl.pathname.split("/").filter(Boolean);
-      menuId = segments[segments.length - 1];
-    }
+    const { menuId } = await context.params;
 
-    if (!menuId) {
+    // 숫자만 백엔드로 보낸다. 이 값은 백엔드 URL 의 경로 한 칸이 되는데, 점 두 개를 품은 값을 이어
+    // 붙이면 fetch 가 경로를 정규화해 다른 백엔드 경로를 부른다. 이 라우트는 점주 토큰을 실은 채
+    // 부르므로 그 경로가 401 로 막히지 않고 점주 권한으로 닿는다.
+    //
+    // 경로에서 온 값이라고 안전하지 않다. Next 는 params 를 디코딩해 넘기므로 ..%2F 를 품은 한 칸이
+    // ../ 가 되어 온다. .. 만 있는 칸은 브라우저와 Next 가 먼저 지워 여기까지 오지 않는다.
+    if (!/^\d+$/.test(menuId)) {
       return NextResponse.json(
-        { message: "메뉴 ID가 제공되지 않았습니다." },
+        { message: "메뉴 ID는 숫자여야 합니다." },
         { status: 400 }
       );
     }
@@ -65,15 +66,12 @@ export async function PUT(
   context: { params: Promise<{ menuId: string }> }
 ) {
   try {
-    let menuId: string | undefined = (await context.params)?.menuId;
-    if (!menuId) {
-      const segments = request.nextUrl.pathname.split("/").filter(Boolean);
-      menuId = segments[segments.length - 1];
-    }
+    const { menuId } = await context.params;
 
-    if (!menuId) {
+    // 숫자만 백엔드로 보낸다. 까닭은 위 DELETE 의 같은 검사에 적었다. 본문을 읽기 전에 거른다
+    if (!/^\d+$/.test(menuId)) {
       return NextResponse.json(
-        { message: "메뉴 ID가 제공되지 않았습니다." },
+        { message: "메뉴 ID는 숫자여야 합니다." },
         { status: 400 }
       );
     }
