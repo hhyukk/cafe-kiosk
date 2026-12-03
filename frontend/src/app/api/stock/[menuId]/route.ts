@@ -26,15 +26,17 @@ export async function PATCH(
       );
     }
 
+    // 깨진 JSON 은 빈 객체로 받고, 파싱에 성공해 null 이 되는 JSON null 은 필수 필드를 ?. 로 읽어 거른다.
+    // 둘 다 500 이 아니라 필드가 빠진 요청과 같은 400 이 된다
     const body = await request.json().catch(() => ({}));
 
     // 0 은 유효한 수량이다. 품절 처리를 하는 방법이 이것뿐이므로 !body.quantity 같은
     // falsy 검사로 거르면 안 된다. 그렇게 하면 품절 처리가 통째로 400 이 되고,
     // 그 사실이 오류 메시지에 드러나지도 않는다.
     if (
-      typeof body.quantity !== "number" ||
-      !Number.isInteger(body.quantity) ||
-      body.quantity < 0
+      typeof body?.quantity !== "number" ||
+      !Number.isInteger(body?.quantity) ||
+      body?.quantity < 0
     ) {
       return NextResponse.json(
         { message: "재고 수량은 0 이상의 정수여야 합니다." },

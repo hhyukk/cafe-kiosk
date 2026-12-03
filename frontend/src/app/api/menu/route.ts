@@ -36,13 +36,15 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    // 깨진 JSON 은 빈 객체로 받고, 파싱에 성공해 null 이 되는 JSON null 은 필수 필드를 ?. 로 읽어 거른다.
+    // 둘 다 500 이 아니라 필드가 빠진 요청과 같은 400 이 된다
+    const body = await request.json().catch(() => ({}));
 
     // 요청 데이터 검증
     if (
-      !body.category ||
-      !body.menu_name ||
-      typeof body.price !== "number"
+      !body?.category ||
+      !body?.menu_name ||
+      typeof body?.price !== "number"
     ) {
       return NextResponse.json(
         { message: "필수 필드가 누락되었습니다." },
