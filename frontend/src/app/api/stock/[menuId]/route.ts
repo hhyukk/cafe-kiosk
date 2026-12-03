@@ -5,7 +5,7 @@ import { ownerAuthHeader } from "@/app/api/_lib/ownerToken";
 // Next.js 16부터 라우트 핸들러의 params 는 Promise 다.
 //
 // 이 라우트를 부르는 화면은 아직 없다. 재고 조정은 관리자 기능이고 손님 화면에
-// 관리자 기능을 새로 얹지 않기로 했으므로, 실제 사용은 관리자 화면이 생기는 단계에서 시작된다.
+// 관리자 기능을 새로 얹지 않기로 했으므로, 실제 사용은 관리자 화면의 재고 탭이 생기는 단계에서 시작된다.
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ menuId: string }> }

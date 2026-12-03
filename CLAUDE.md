@@ -132,9 +132,9 @@ com.cafekiosk
 
 **토큰 쿠키는 `src/app/api/_lib/ownerToken.ts`가 소유한다.** 쿠키 이름은 코드에 한 번만 적힌다. 점주 라우트만 `ownerAuthHeader(request)`로 Bearer를 싣고 손님 라우트는 쿠키를 읽지 않는다. BFF가 401을 따로 만들지 않는다. 누가 무엇을 부를 수 있는지는 백엔드 `SecurityConfig`가 정한다.
 
-**점주 화면은 `src/app/_owner/`가 함께 쓰는 것을 그대로 쓴다.** 페이지는 서버 컴포넌트로 두고 첫 줄에서 `await requireOwnerLogin("/kitchen")`처럼 자기 경로를 넘겨 부른다. 토큰 쿠키가 없으면 `/login?next=`로 보낸다. 로그인 검사를 레이아웃이나 proxy에 두지 않는다. 레이아웃은 화면을 옮길 때 다시 돌지 않고 지금 경로를 몰라 next를 만들지 못한다. 점주 BFF는 fetch 대신 `ownerFetch`로 부르고 호출 자리에 401 갈래를 두지 않는다. 401이면 그 함수가 로그인으로 보낸다. 실패 문장은 `bffErrorMessage`로 고르고 상태 코드로 지어내지 않는다. 머리글에는 `LogoutButton`을 둔다. 로그인으로 보내는 주소는 `login/loginPath.ts`만 만든다.
+**점주 화면은 `src/app/_owner/`가 함께 쓰는 것을 그대로 쓴다.** 페이지는 서버 컴포넌트로 두고 첫 줄에서 `await requireOwnerLogin("/kitchen")`처럼 자기 경로를 넘겨 부른다. 토큰 쿠키가 없으면 `/login?next=`로 보낸다. 로그인 검사를 레이아웃이나 proxy에 두지 않는다. 레이아웃은 화면을 옮길 때 다시 돌지 않고 지금 경로를 몰라 next를 만들지 못한다. 점주 BFF는 fetch 대신 `ownerFetch`로 부르고 호출 자리에 401 갈래를 두지 않는다. 401이면 그 함수가 로그인으로 보낸다. 실패 문장은 `bffErrorMessage`로 고르고 상태 코드로 지어내지 않는다. 머리글에는 `LogoutButton`을 둔다. 로그인으로 보내는 주소는 `login/loginPath.ts`만 만든다. 한 화면 안의 탭도 쿼리가 아니라 경로로 가른다. 탭마다 페이지를 두고 각 페이지가 자기 경로로 `requireOwnerLogin`을 부르며, 탭 링크와 그 경로는 `admin/AdminHeader.tsx`의 탭 표 하나에서 꺼낸다. 쿼리로 가르면 페이지가 searchParams를 먼저 읽어 첫 줄의 로그인 검사가 밀리고, next에 실을 쿼리를 따로 지어야 한다.
 
-Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { params: Promise<{ orderId: string }> }`로 받고 `await` 한다. `api/orders/[orderId]/status/route.ts` 참고. 메뉴와 재고 라우트에는 params 대신 URL의 마지막 칸을 줍는 대체 코드가 남아 있는데 따라 하지 않는다. `[orderId]/status`처럼 뒤에 칸이 더 있는 경로에 옮기면 status를 id로 줍는다.
+Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { params: Promise<{ orderId: string }> }`로 받고 `await` 한다. `api/orders/[orderId]/status/route.ts` 참고. 백엔드 경로 한 칸이 되는 값은 params에서 왔든 본문에서 왔든 `/^\d+$/`로 숫자만 보낸다. Next가 params를 디코딩해 넘겨 `..%2F`를 품은 한 칸이 `../`가 되어 오고, 그 값을 이어 붙이면 fetch가 경로를 정규화해 다른 백엔드 경로를 부른다. 본문은 `request.json().catch(() => ({}))`로 읽고 검증하는 속성은 `?.`로 읽는다. 깨진 JSON은 파싱이 실패하고 JSON null은 파싱에 성공해 null이 되므로, 둘 다 막아야 필드가 빠진 요청과 같은 400이 된다.
 
 **같은 자리의 동적 세그먼트는 이름이 같아야 한다.** 동적 폴더를 새로 만들 때는 같은 부모 아래 이미 있는 동적 폴더의 이름을 먼저 본다. `api/order/[orderNumber]` 옆에 `api/order/[orderId]/status`를 두면 16.0.10의 `next build`는 통과하고 라우트 표에 둘을 나란히 찍는다. 그런데 `next dev`는 뜨는 도중에 `You cannot use different slug names for the same dynamic path` 오류로 멈추고, `next start`는 Ready까지 뜬 뒤 요청을 받으면 500을 낸다. CI는 build만 돌려 이것을 잡지 못한다. 주문 상태를 바꾸는 BFF가 백엔드 경로를 따르지 않고 `api/orders/[orderId]/status`에 있는 이유가 이것이다.
 
@@ -149,8 +149,7 @@ Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { param
 | 함정 | 위치 |
 | --- | --- |
 | dev 프로필은 재기동마다 스키마를 드롭하고 시드를 다시 심는다. `ddl-auto: create` | `application.yml` |
-| `page.tsx`가 1239줄 단일 클라이언트 컴포넌트다. 국소 수정만 하고 전체를 다시 쓰지 않는다 | `frontend/src/app/page.tsx` |
-| 관리자 기능이 손님 화면에 섞여 있다. 메뉴 등록, 수정, 삭제 버튼이 손님에게 그대로 보인다. 관리자 기능을 손님 화면에 새로 추가하지 않는다 | `page.tsx:488`, `page.tsx:540`, `page.tsx:619` |
+| `page.tsx`가 575줄 단일 클라이언트 컴포넌트다. 국소 수정만 하고 전체를 다시 쓰지 않는다 | `frontend/src/app/page.tsx` |
 
 컴포넌트 분리는 그 자체로 별도 작업이지 다른 변경에 끼워 넣을 일이 아니다.
 
