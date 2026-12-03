@@ -132,7 +132,9 @@ com.cafekiosk
 
 **토큰 쿠키는 `src/app/api/_lib/ownerToken.ts`가 소유한다.** 쿠키 이름은 코드에 한 번만 적힌다. 점주 라우트만 `ownerAuthHeader(request)`로 Bearer를 싣고 손님 라우트는 쿠키를 읽지 않는다. BFF가 401을 따로 만들지 않는다. 누가 무엇을 부를 수 있는지는 백엔드 `SecurityConfig`가 정한다.
 
-Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { params: Promise<{ menuId: string }> }`로 받고 `await` 한다. `api/menu/[menuId]/route.ts` 참고.
+**점주 화면은 `src/app/_owner/`가 함께 쓰는 것을 그대로 쓴다.** 페이지는 서버 컴포넌트로 두고 첫 줄에서 `await requireOwnerLogin("/kitchen")`처럼 자기 경로를 넘겨 부른다. 토큰 쿠키가 없으면 `/login?next=`로 보낸다. 로그인 검사를 레이아웃이나 proxy에 두지 않는다. 레이아웃은 화면을 옮길 때 다시 돌지 않고 지금 경로를 몰라 next를 만들지 못한다. 점주 BFF는 fetch 대신 `ownerFetch`로 부르고 호출 자리에 401 갈래를 두지 않는다. 401이면 그 함수가 로그인으로 보낸다. 실패 문장은 `bffErrorMessage`로 고르고 상태 코드로 지어내지 않는다. 머리글에는 `LogoutButton`을 둔다. 로그인으로 보내는 주소는 `login/loginPath.ts`만 만든다.
+
+Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { params: Promise<{ orderId: string }> }`로 받고 `await` 한다. `api/orders/[orderId]/status/route.ts` 참고. 메뉴와 재고 라우트에는 params 대신 URL의 마지막 칸을 줍는 대체 코드가 남아 있는데 따라 하지 않는다. `[orderId]/status`처럼 뒤에 칸이 더 있는 경로에 옮기면 status를 id로 줍는다.
 
 **같은 자리의 동적 세그먼트는 이름이 같아야 한다.** 동적 폴더를 새로 만들 때는 같은 부모 아래 이미 있는 동적 폴더의 이름을 먼저 본다. `api/order/[orderNumber]` 옆에 `api/order/[orderId]/status`를 두면 16.0.10의 `next build`는 통과하고 라우트 표에 둘을 나란히 찍는다. 그런데 `next dev`는 뜨는 도중에 `You cannot use different slug names for the same dynamic path` 오류로 멈추고, `next start`는 Ready까지 뜬 뒤 요청을 받으면 500을 낸다. CI는 build만 돌려 이것을 잡지 못한다. 주문 상태를 바꾸는 BFF가 백엔드 경로를 따르지 않고 `api/orders/[orderId]/status`에 있는 이유가 이것이다.
 
