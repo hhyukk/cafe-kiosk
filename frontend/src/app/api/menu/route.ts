@@ -50,10 +50,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 가격 상한 검증 (품목 제안 최대 10,000,000원)
+    // 최종 판정은 백엔드의 Menu 가 한다. 여기서 범위를 먼저 봐서 서버까지 가지 않고 알려 준다.
+    // 범위와 문장은 수정 라우트와 같아야 한다
     if (body.price < 0 || body.price > 10_000_000) {
       return NextResponse.json(
-        { message: "품목 제안 금액은 0원 이상 10,000,000원 이하만 가능합니다." },
+        { message: "메뉴 가격은 0원 이상 10,000,000원 이하만 가능합니다." },
         { status: 400 }
       );
     }
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest) {
     // 성공 응답
     return NextResponse.json({ message }, { status: 200 });
   } catch (error) {
-    console.error("상품 추가 제안 오류:", error);
+    console.error("메뉴 등록 프록시 오류:", error);
     return NextResponse.json(
       { message: "서버 오류가 발생했습니다." },
       { status: 500 }
