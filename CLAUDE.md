@@ -153,7 +153,7 @@ Next 16이라 라우트 핸들러의 `params`는 `Promise`다. `context: { param
 
 컴포넌트 분리는 그 자체로 별도 작업이지 다른 변경에 끼워 넣을 일이 아니다.
 
-메뉴 이미지는 `/uploads/**`로 서빙되는데 실제 파일은 두 군데에 있다. 커밋된 시드 이미지는 클래스패스인 `Backend/App/src/main/resources/static/uploads/`, 런타임 업로드 파일은 gitignore 대상인 `Backend/App/uploads/`다. `WebConfig`가 두 위치를 함께 서빙한다.
+메뉴 이미지는 `/uploads/**`로 서빙되는데 실제 파일은 두 군데에 있다. 커밋된 시드 이미지는 클래스패스인 `Backend/App/src/main/resources/static/uploads/`에 있다. 런타임 업로드 파일은 서버의 작업 디렉토리 아래 `uploads/`에 생겨, `./gradlew bootRun`이면 `Backend/App/uploads/`이고 레포 루트를 작업 디렉토리로 띄우면 레포 루트의 `uploads/`다. 무시 규칙은 그 두 자리에만 `/uploads/`로 걸려 있다. 앞의 `/`를 빼면 시드 폴더까지 무시돼 새 시드 이미지가 `git add .`에서 조용히 빠진다. `WebConfig`가 그때의 런타임 폴더와 클래스패스를 함께 서빙한다.
 
 ## 컨벤션
 

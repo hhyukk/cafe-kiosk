@@ -39,5 +39,6 @@ out/
 ### Custom ###
 db_dev.mv.db
 db_dev.trace.db
-uploads/
+# 런타임 업로드 폴더만 무시한다. 앞의 / 를 빼면 src/main/resources/static/uploads/ 의 시드 이미지까지 무시한다
+/uploads/
 .env
