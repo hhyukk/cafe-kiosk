@@ -36,13 +36,15 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    // 깨진 JSON 은 빈 객체로 받고, 파싱에 성공해 null 이 되는 JSON null 은 필수 필드를 ?. 로 읽어 거른다.
+    // 둘 다 500 이 아니라 필드가 빠진 요청과 같은 400 이 된다
+    const body = await request.json().catch(() => ({}));
 
     // 요청 데이터 검증
     if (
-      !body.category ||
-      !body.menu_name ||
-      typeof body.price !== "number"
+      !body?.category ||
+      !body?.menu_name ||
+      typeof body?.price !== "number"
     ) {
       return NextResponse.json(
         { message: "필수 필드가 누락되었습니다." },
@@ -50,10 +52,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 가격 상한 검증 (품목 제안 최대 10,000,000원)
+    // 최종 판정은 백엔드의 Menu 가 한다. 여기서 범위를 먼저 봐서 서버까지 가지 않고 알려 준다.
+    // 범위와 문장은 수정 라우트와 같아야 한다
     if (body.price < 0 || body.price > 10_000_000) {
       return NextResponse.json(
-        { message: "품목 제안 금액은 0원 이상 10,000,000원 이하만 가능합니다." },
+        { message: "메뉴 가격은 0원 이상 10,000,000원 이하만 가능합니다." },
         { status: 400 }
       );
     }
@@ -93,7 +96,7 @@ export async function POST(request: NextRequest) {
     // 성공 응답
     return NextResponse.json({ message }, { status: 200 });
   } catch (error) {
-    console.error("상품 추가 제안 오류:", error);
+    console.error("메뉴 등록 프록시 오류:", error);
     return NextResponse.json(
       { message: "서버 오류가 발생했습니다." },
       { status: 500 }
